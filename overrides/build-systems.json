@@ -1101,7 +1101,11 @@
     "setuptools"
   ],
   "appnope": [
-    "setuptools"
+    "setuptools",
+    {
+      "buildSystem": "hatchling",
+      "from": "0.2.0"
+    }
   ],
   "apprise": [
     "setuptools"
@@ -11757,7 +11761,11 @@
     }
   ],
   "matplotlib-inline": [
-    "setuptools"
+    "setuptools",
+    {
+      "buildSystem": "flit-core",
+      "from": "0.2.0"
+    }
   ],
   "matplotx": [
     "setuptools"

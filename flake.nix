@@ -3,7 +3,7 @@
 
   inputs = {
     flake-utils.url = "github:numtide/flake-utils";
-    nixpkgs.url = "github:NixOS/nixpkgs?branch=nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     treefmt-nix.url = "github:numtide/treefmt-nix";
     treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
@@ -26,7 +26,9 @@
       systems,
     }:
     let
-      eachSystem = f: nixpkgs.lib.genAttrs (import systems) (system: f nixpkgs.legacyPackages.${system});
+      # nixpkgs 26.11 dropped x86_64-darwin.
+      supportedSystems = nixpkgs.lib.filter (s: s != "x86_64-darwin") (import systems);
+      eachSystem = f: nixpkgs.lib.genAttrs supportedSystems (system: f nixpkgs.legacyPackages.${system});
       treefmtEval = eachSystem (pkgs: treefmt-nix.lib.evalModule pkgs ./dev/treefmt.nix);
     in
     {
@@ -49,7 +51,6 @@
         nix-github-actions.lib.mkGithubMatrix {
           platforms = {
             "x86_64-linux" = "ubuntu-22.04";
-            "x86_64-darwin" = "macos-13";
             "aarch64-darwin" = "macos-14";
           };
           checks = {
@@ -62,20 +63,6 @@
                 formatting = treefmtEval.x86_64-linux.config.build.check self;
               };
 
-            x86_64-darwin =
-              let
-                pkgs = mkPkgs "x86_64-darwin";
-                inherit (pkgs) lib;
-                tests = import ./tests { inherit pkgs; };
-              in
-              {
-                # Aggregate all tests into one derivation so that only one GHA runner is scheduled for all darwin jobs
-                aggregate = pkgs.runCommand "darwin-aggregate" {
-                  env.TEST_INPUTS = lib.concatStringsSep " " (
-                    lib.attrValues (lib.filterAttrs (_: v: lib.isDerivation v) tests)
-                  );
-                } "touch $out";
-              };
             aarch64-darwin =
               let
                 pkgs = mkPkgs "aarch64-darwin";
@@ -101,7 +88,7 @@
         default = self.templates.app;
       };
     }
-    // (flake-utils.lib.eachDefaultSystem (
+    // (flake-utils.lib.eachSystem supportedSystems (
       system:
       let
         pkgs = import nixpkgs {

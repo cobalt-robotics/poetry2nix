@@ -94,6 +94,22 @@ in
       )
       { };
 
+  # Provides pkg_resources (removed in setuptools >= 81) to legacy sdist builds.
+  # No-op when no older setuptools is available in this package set.
+  poetry2nixLegacyPkgResourcesHook =
+    let
+      setuptools = pythonOnBuildForHost.pkgs.setuptools_80 or null;
+    in
+    makeSetupHook
+      {
+        name = "legacy-pkg-resources-hook.sh";
+        substitutions = {
+          inherit pythonInterpreter;
+          setuptoolsPath = if setuptools == null then "" else "${setuptools}/${pythonOnBuildForHost.sitePackages}";
+        };
+      }
+      (if setuptools == null then pkgs.writeText "legacy-pkg-resources-hook-noop.sh" "" else ./legacy-pkg-resources-hook.sh);
+
   # As of 2023-03 a newer version of packaging introduced a new behaviour where python-requires
   # cannot contain version wildcards. This behaviour is complaint with PEP440
   #

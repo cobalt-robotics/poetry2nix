@@ -3,6 +3,47 @@
 }:
 
 let
+  # Stand-in for the removed `qt6.full`: the individual Qt 6 modules that
+  # exist in this nixpkgs (some are platform-specific or may be absent).
+  qt6Full = map (name: pkgs.qt6.${name}) (lib.filter (name: pkgs.qt6 ? ${name}) [
+    "qtbase"
+    "qt3d"
+    "qt5compat"
+    "qtcharts"
+    "qtconnectivity"
+    "qtdatavis3d"
+    "qtdeclarative"
+    "qtgraphs"
+    "qthttpserver"
+    "qtimageformats"
+    "qtlanguageserver"
+    "qtlocation"
+    "qtlottie"
+    "qtmultimedia"
+    "qtnetworkauth"
+    "qtpositioning"
+    "qtquick3d"
+    "qtquick3dphysics"
+    "qtquickeffectmaker"
+    "qtquicktimeline"
+    "qtremoteobjects"
+    "qtscxml"
+    "qtsensors"
+    "qtserialbus"
+    "qtserialport"
+    "qtshadertools"
+    "qtspeech"
+    "qtsvg"
+    "qttools"
+    "qttranslations"
+    "qtvirtualkeyboard"
+    "qtwayland"
+    "qtwebchannel"
+    "qtwebengine"
+    "qtwebsockets"
+    "qtwebview"
+  ]);
+
   addBuildSystem' =
     { final
     , drv
@@ -36,8 +77,7 @@ let
           else
             final.${attr};
     in
-    if (attr == "flit-core" || attr == "flit" || attr == "hatchling") && !final.isPy3k then drv
-    else if drv == null then null
+    if drv == null then null
     else if !drv ? overridePythonAttrs then drv
     else
       drv.overridePythonAttrs (
@@ -220,6 +260,10 @@ lib.composeManyExtensions [
             final.dnspython
             final.jmespath
             final.dopy
+          ]
+          # Optional (netconf). nixpkgs' ncclient requires paramiko >= 3.2 and
+          # fails its runtime-deps check against older locked paramiko.
+          ++ lib.optionals (lib.versionAtLeast final.paramiko.version "3.2") [
             final.ncclient
           ];
         }
@@ -356,14 +400,14 @@ lib.composeManyExtensions [
       bcrypt =
         let
           getCargoHash = version: {
-            "4.0.0" = "sha256-HvfRLyUhlXVuvxWrtSDKx3rMKJbjvuiMcDY6g+pYFS0=";
-            "4.0.1" = "sha256-lDWX69YENZFMu7pyBmavUZaalGvFqbHSHfkwkzmDQaY=";
-            "4.1.1" = "sha256-QYg1+DsZEdXB74vuS4SFvV0n5GXkuwHkOS9j1ogSTjA=";
-            "4.1.2" = "sha256-fTD1AKvyeni5ukYjK53gueKLey+rcIUjW/0R289xeb0=";
-            "4.1.3" = "sha256-Uag1pUuis5lpnus2p5UrMLa4HP7VQLhKxR5TEMfpK0s=";
-            "4.2.0" = "sha256-dOS9A3pTwXYkzPFFNh5emxJw7pSdDyY+mNIoHdwNdmg=";
-            "4.2.1" = "sha256-vbGF0oOhEDg3QIyQ0lASqbWtTWXiPAmGMnlF9I+hU78=";
-            "4.3.0" = "sha256-92MEpnrUhdqpgMuXicy9c5gfdXYY0eq5Ak9fvNXAgMk=";
+            "4.0.0" = "sha256-cjT+P9LXBhV2NsYa6nIpHMccBV0HnyRFJHVK72f37C4=";
+            "4.0.1" = "sha256-8PyCgh/rUO8uynzGdgylAsb5k55dP9fCnf40UOTCR/M=";
+            "4.1.1" = "sha256-AdApef4vg8ClD8CVbAilU2ulV+Lq4XseSe4mk+0V8IU=";
+            "4.1.2" = "sha256-v57gF/pw1O51XD23fThHqU79Dkbbb7xFiSNkdmrWTHE=";
+            "4.1.3" = "sha256-Fn1jrQnMfIXDYt5AaDWBhYkR3JLQHWkB2wJj0Gcji+c=";
+            "4.2.0" = "sha256-TD1Qacr2BS3CutGzDcUSweTrlMuKy0U/eIS/oBLxTlI=";
+            "4.2.1" = "sha256-tCeXgypF5Tqnzv7KfoliUZeO6B83YK5cYORhwlvBVnY=";
+            "4.3.0" = "sha256-HgHvfMBspPsSYhllnKBg5XZB6zxFIqJj+4//xKG8HwA=";
           }.${version} or (
             lib.warn "Unknown bcrypt version: '${version}'. Please update getCargoHash." lib.fakeHash
           );
@@ -372,19 +416,19 @@ lib.composeManyExtensions [
           old: {
             buildInputs = old.buildInputs or [ ]
               ++ [ pkgs.libffi ]
-              ++ lib.optionals (lib.versionAtLeast old.version "4" && stdenv.isDarwin)
+              ++ lib.optionals (lib.versionAtLeast old.version "4" && stdenv.hostPlatform.isDarwin)
               [ pkgs.libiconv ];
             nativeBuildInputs = with pkgs;
               old.nativeBuildInputs or [ ]
                 ++ lib.optionals (lib.versionAtLeast old.version "4") [ rustc cargo pkgs.rustPlatform.cargoSetupHook final.setuptools-rust ];
           } // lib.optionalAttrs (lib.versionAtLeast old.version "4") {
             cargoDeps =
-              pkgs.rustPlatform.fetchCargoTarball
+              pkgs.rustPlatform.fetchCargoVendor
                 {
                   inherit (old) src;
                   sourceRoot = "${old.pname}-${old.version}/src/_bcrypt";
                   name = "${old.pname}-${old.version}";
-                  sha256 = getCargoHash old.version;
+                  hash = getCargoHash old.version;
                 };
             cargoRoot = "src/_bcrypt";
           }
@@ -397,7 +441,7 @@ lib.composeManyExtensions [
 
       borgbackup = prev.borgbackup.overridePythonAttrs (
         old: {
-          BORG_OPENSSL_PREFIX = pkgs.openssl.dev;
+          env = (old.env or { }) // { BORG_OPENSSL_PREFIX = "${pkgs.openssl.dev}"; };
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkg-config ];
           buildInputs = old.buildInputs or [ ] ++ [ pkgs.openssl pkgs.acl ];
         }
@@ -485,7 +529,7 @@ lib.composeManyExtensions [
             old: {
               nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkg-config ];
               buildInputs = old.buildInputs or [ ] ++ [ pkgs.libffi ];
-              prePatch = (old.prePatch or "") + lib.optionalString (!(old.src.isWheel or false) && stdenv.isDarwin) ''
+              prePatch = (old.prePatch or "") + lib.optionalString (!(old.src.isWheel or false) && stdenv.hostPlatform.isDarwin) ''
                 # Remove setup.py impurities
                 substituteInPlace setup.py --replace-warn "'-iwithsysroot/usr/include/ffi'" ""
                 substituteInPlace setup.py --replace-warn "'/usr/include/ffi'," ""
@@ -513,7 +557,7 @@ lib.composeManyExtensions [
             cd $out/${final.python.sitePackages}
             ${fixupScriptText}
           '';
-          CMDSTAN = "${pkgs.cmdstan}";
+          env = (old.env or { }) // { CMDSTAN = "${pkgs.cmdstan}"; };
         }
       );
 
@@ -553,13 +597,15 @@ lib.composeManyExtensions [
       );
 
       coincurve = prev.coincurve.overridePythonAttrs (
-        _old: {
-          # package setup logic
-          LIB_DIR = "${lib.getLib pkgs.secp256k1}/lib";
+        old: {
+          env = (old.env or { }) // {
+            # package setup logic
+            LIB_DIR = "${lib.getLib pkgs.secp256k1}/lib";
 
-          # for actual C toolchain build
-          NIX_CFLAGS_COMPILE = "-I ${lib.getDev pkgs.secp256k1}/include";
-          NIX_LDFLAGS = "-L ${lib.getLib pkgs.secp256k1}/lib";
+            # for actual C toolchain build
+            NIX_CFLAGS_COMPILE = "-I ${lib.getDev pkgs.secp256k1}/include";
+            NIX_LDFLAGS = "-L ${lib.getLib pkgs.secp256k1}/lib";
+          };
         }
       );
 
@@ -586,41 +632,41 @@ lib.composeManyExtensions [
       cryptography =
         let
           getCargoHash = version: {
-            "35.0.0" = "sha256-tQoQfo+TAoqAea86YFxyj/LNQCiViu5ij/3wj7ZnYLI=";
-            "36.0.0" = "sha256-Y6TuW7AryVgSvZ6G8WNoDIvi+0tvx8ZlEYF5qB0jfNk=";
-            "36.0.1" = "sha256-kozYXkqt1Wpqyo9GYCwN08J+zV92ZWFJY/f+rulxmeQ=";
-            "36.0.2" = "1a0ni1a3dbv2dvh6gx2i54z8v5j9m6asqg97kkv7gqb1ivihsbp8";
-            "37.0.2" = "sha256-qvrxvneoBXjP96AnUPyrtfmCnZo+IriHR5HbtWQ5Gk8=";
-            "37.0.4" = "sha256-f8r6QclTwkgK20CNe9i65ZOqvSUeDc4Emv6BFBhh1hI";
-            "38.0.1" = "sha256-o8l13fnfEUvUdDasq3LxSPArozRHKVsZfQg9DNR6M6Q=";
-            "38.0.3" = "sha256-lzHLW1N4hZj+nn08NZiPVM/X+SEcIsuZDjEOy0OOkSc=";
-            "38.0.4" = "sha256-BN0kOblUwgHj5QBf52RY2Jx0nBn03lwoN1O5PEohbwY=";
-            "39.0.0" = "sha256-clorC0NtGukpE3DnZ84MSdGhJN+qC89DZPITZFuL01Q=";
-            "39.0.2" = "sha256-Admz48/GS2t8diz611Ciin1HKQEyMDEwHxTpJ5tZ1ZA=";
-            "40.0.0" = "sha256-/TBANavYria9YrBpMgjtFyqg5feBcloETcYJ8fdBgkI=";
-            "40.0.1" = "sha256-gFfDTc2QWBWHBCycVH1dYlCsWQMVcRZfOBIau+njtDU=";
-            "40.0.2" = "sha256-cV4GTfbVYanElXOVmynvrru2wJuWvnT1Z1tQKXdkbg0=";
-            "41.0.1" = "sha256-38q81vRf8QHR8lFRM2KbH7Ng5nY7nmtWRMoPWS9VO/U=";
-            "41.0.2" = "sha256-hkuoICa/suMXlr4u95JbMlFzi27lJqJRmWnX3nZfzKU=";
-            "41.0.3" = "sha256-LQu7waympGUs+CZun2yDQd2gUUAgyisKBG5mddrfSo0=";
-            "41.0.4" = "sha256-oXR8yBUgiA9BOfkZKBJneKWlpwHB71t/74b/5WpiKmw=";
-            "41.0.5" = "sha256-ABCK144//RUJ3AksFHEgqC+kHvoHl1ifpVuqMTkGNH8=";
-            "41.0.6" = "sha256-E7O0035BnJfTQeZNAN3Oz0fMbfj45htvnK8AHOzfdcY=";
-            "41.0.7" = "sha256-VeZhKisCPDRvmSjGNwCgJJeVj65BZ0Ge+yvXbZw86Rw=";
-            "42.0.1" = "sha256-Kq/TSoI1cm9Pwg5CulNlAADmxdq0oWbgymHeMErUtcE=";
-            "42.0.2" = "sha256-jw/FC5rQO77h6omtBp0Nc2oitkVbNElbkBUduyprTIc=";
-            "42.0.3" = "sha256-QBZLGXdQz2WIBlAJM+yBk1QgmfF4b3G0Y1I5lZmAmtU=";
-            "42.0.4" = "sha256-qaXQiF1xZvv4sNIiR2cb5TfD7oNiYdvUwcm37nh2P2M=";
-            "42.0.5" = "sha256-Pw3ftpcDMfZr/w6US5fnnyPVsFSB9+BuIKazDocYjTU=";
-            "42.0.6" = "sha256-q1nCn82wVfADPMYX2LCq7CpIIbMvFkqsXRYfhzGyvSg=";
-            "42.0.7" = "sha256-wAup/0sI8gYVsxr/vtcA+tNkBT8wxmp68FPbOuro1E4=";
-            "42.0.8" = "sha256-PgxPcFocEhnQyrsNtCN8YHiMptBmk1PUhEDQFdUR1nU=";
-            "43.0.0" = "sha256-TEQy8PrIaZshiBFTqR/OJp3e/bVM1USjcmpDYcjPJPM=";
-            "43.0.1" = "sha256-wiAHM0ucR1X7GunZX8V0Jk2Hsi+dVdGgDKqcYjSdD7Q=";
-            "43.0.3" = "sha256-d3Gt4VrBWk6qowwX0Epp4mc1PbySARVU9YMsHYKImCs=";
-            "44.0.0" = "sha256-LJIY2O8ul36JQmhiW8VhLCQ0BaX+j+HGr3e8RUkZpc8=";
-            "44.0.1" = "sha256-6inZ5HEnQmW5U+H+QG5eRHHdnYYnUQPXNvx6iBGXlOk=";
-            "44.0.2" = "sha256-A3A9IiwcqZGSxpChsWuCquG1DNgiOzayWp43DY3lMXc=";
+            "35.0.0" = "sha256-6q70mvNJ0dfSsXkxvZx9fbusu4EqUwfkvil+lCHMA1E=";
+            "36.0.0" = "sha256-fAVaNdSgHZAaaIUPoy87NaMMI/B9aZKvxIm/BSokSCs=";
+            "36.0.1" = "sha256-fAVaNdSgHZAaaIUPoy87NaMMI/B9aZKvxIm/BSokSCs=";
+            "36.0.2" = "sha256-fAVaNdSgHZAaaIUPoy87NaMMI/B9aZKvxIm/BSokSCs=";
+            "37.0.2" = "sha256-Eidp4EOMm1eo7q7iyU6OmYPON57AfJcHdyVIePIOONQ=";
+            "37.0.4" = "sha256-Eidp4EOMm1eo7q7iyU6OmYPON57AfJcHdyVIePIOONQ=";
+            "38.0.1" = "sha256-js0mtTjjKOP3OKQXNJpEZlN2pE5+/eBZaKolB1A6yEk=";
+            "38.0.3" = "sha256-js0mtTjjKOP3OKQXNJpEZlN2pE5+/eBZaKolB1A6yEk=";
+            "38.0.4" = "sha256-js0mtTjjKOP3OKQXNJpEZlN2pE5+/eBZaKolB1A6yEk=";
+            "39.0.0" = "sha256-YfHUx3oVKO1IywmqNtMANDVRaS1gMiUMFcoxEZ2MQ+Y=";
+            "39.0.2" = "sha256-YfHUx3oVKO1IywmqNtMANDVRaS1gMiUMFcoxEZ2MQ+Y=";
+            "40.0.0" = "sha256-pZHu3Oo9DWRAtldU0UvrH1FIg0bEvyfizPUhj9IBL58=";
+            "40.0.1" = "sha256-pZHu3Oo9DWRAtldU0UvrH1FIg0bEvyfizPUhj9IBL58=";
+            "40.0.2" = "sha256-eI40/XarlD0EhK1hlrq91g0a6BxFNTmxqasrkKjwbhU=";
+            "41.0.1" = "sha256-57C9mgGpFmVpMpqQFXEMpjqqCiyKQLV30wFnsd9fWsw=";
+            "41.0.2" = "sha256-tZdOBhlZ3tmpkmYn1krBjpIHHcZ4JCGPMjCwkuKFCpQ=";
+            "41.0.3" = "sha256-tZdOBhlZ3tmpkmYn1krBjpIHHcZ4JCGPMjCwkuKFCpQ=";
+            "41.0.4" = "sha256-tZdOBhlZ3tmpkmYn1krBjpIHHcZ4JCGPMjCwkuKFCpQ=";
+            "41.0.5" = "sha256-tZdOBhlZ3tmpkmYn1krBjpIHHcZ4JCGPMjCwkuKFCpQ=";
+            "41.0.6" = "sha256-tZdOBhlZ3tmpkmYn1krBjpIHHcZ4JCGPMjCwkuKFCpQ=";
+            "41.0.7" = "sha256-yZg8HSdDufsIu7vvjdzk/AHSVKkteXmQuoF9jAVJIVY=";
+            "42.0.1" = "sha256-VlqbbMCsvYYPr3/sDnPWaygaJk0TisB/5KNIEqC+QDQ=";
+            "42.0.2" = "sha256-VlqbbMCsvYYPr3/sDnPWaygaJk0TisB/5KNIEqC+QDQ=";
+            "42.0.3" = "sha256-VlqbbMCsvYYPr3/sDnPWaygaJk0TisB/5KNIEqC+QDQ=";
+            "42.0.4" = "sha256-VlqbbMCsvYYPr3/sDnPWaygaJk0TisB/5KNIEqC+QDQ=";
+            "42.0.5" = "sha256-EjB6sSDLVc3ZZ/UxxhOegmESspSMZXb20WkuV5unzXk=";
+            "42.0.6" = "sha256-rioZi/lxMHeTLUb8GGRcBP7pCeoBsbhaczTWkCD0ApE=";
+            "42.0.7" = "sha256-rioZi/lxMHeTLUb8GGRcBP7pCeoBsbhaczTWkCD0ApE=";
+            "42.0.8" = "sha256-rioZi/lxMHeTLUb8GGRcBP7pCeoBsbhaczTWkCD0ApE=";
+            "43.0.0" = "sha256-lYLkes5lwS6qVPRFTfNWGEvg35qnkpOR+Sp0Tto4gSI=";
+            "43.0.1" = "sha256-QZ6gUVhm9DZVIMNL0xb2SY59N99q4NSWEs1K76HNZ7g=";
+            "43.0.3" = "sha256-e6V8QJAiP1EJAJxU+KchJBIyz5wUTxxK5NtXqmlVHII=";
+            "44.0.0" = "sha256-Ni/i21JgAemDXsJOXLL6IKjrJdBkw5jxBB0IdETBPcs=";
+            "44.0.1" = "sha256-hjfSjmwd/mylVZKyXsj/pP2KvAGDpfthuT+w219HAiA=";
+            "44.0.2" = "sha256-HbUsV+ABE89UvhCRZYXr+Q/zRDKUy+HgCVdQFHqaP4o=";
           }.${version} or (
             lib.warn "Unknown cryptography version: '${version}'. Please update getCargoHash." lib.fakeHash
           );
@@ -644,18 +690,18 @@ lib.composeManyExtensions [
               ;
               buildInputs = old.buildInputs or [ ]
                 ++ [ pkgs.libxcrypt ]
-                ++ [ (if lib.versionAtLeast old.version "37" then pkgs.openssl else pkgs.openssl_1_1) ]
-                ++ lib.optionals stdenv.isDarwin [ pkgs.libiconv ];
+                ++ [ pkgs.openssl ]
+                ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.libiconv ];
               propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ final.cffi ];
             } // lib.optionalAttrs (lib.versionAtLeast old.version "3.4" && lib.versionOlder old.version "3.5") {
-              CRYPTOGRAPHY_DONT_BUILD_RUST = "1";
+              env = (old.env or { }) // { CRYPTOGRAPHY_DONT_BUILD_RUST = "1"; };
             } // lib.optionalAttrs (lib.versionAtLeast old.version "3.5" && !isWheel) rec {
               cargoDeps =
-                pkgs.rustPlatform.fetchCargoTarball {
+                pkgs.rustPlatform.fetchCargoVendor {
                   inherit (old) src;
                   sourceRoot = "${old.pname}-${old.version}/${cargoRoot}";
                   name = "${old.pname}-${old.version}";
-                  inherit sha256;
+                  hash = sha256;
                 };
               cargoRoot = if lib.versionAtLeast old.version "44" then "." else "src/rust";
             }
@@ -738,7 +784,7 @@ lib.composeManyExtensions [
         ];
 
         preConfigure = old.preConfigure or "" + lib.optionalString
-          (lib.versionAtLeast stdenv.hostPlatform.darwinMinVersion "11" && stdenv.isDarwin)
+          (lib.versionAtLeast stdenv.hostPlatform.darwinMinVersion "11" && stdenv.hostPlatform.isDarwin)
           "MACOSX_DEPLOYMENT_TARGET=10.16";
 
         preBuild = old.preBuild or "" + "make distclean";
@@ -752,7 +798,7 @@ lib.composeManyExtensions [
           ++ lib.optionals (! final.python ? modules) [ pkgs.ncurses ];
       });
 
-      ddtrace = prev.ddtrace.overridePythonAttrs (old: {
+      ddtrace = prev.ddtrace.overridePythonAttrs (_old: {
         # There are CMakeLists in the fetched wheel, but we don't need to do anything with them.
         dontUseCmakeConfigure = true;
       });
@@ -761,18 +807,24 @@ lib.composeManyExtensions [
         propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ final.setuptools ];
       });
 
-      deepspeed = prev.deepspeed.overridePythonAttrs (old: rec {
-        CUDA_HOME = pkgs.symlinkJoin {
-          name = "deepspeed-cuda-home";
-          paths = [
-            pkgs.cudaPackages.libnvjitlink
-            pkgs.cudaPackages.libcufft
-            pkgs.cudaPackages.libcusparse
-            pkgs.cudaPackages.cuda_nvcc
-          ];
-        };
+      deepspeed = prev.deepspeed.overridePythonAttrs (old:
+        let
+          cudaHome = pkgs.symlinkJoin {
+            name = "deepspeed-cuda-home";
+            paths = [
+              pkgs.cudaPackages.libnvjitlink
+              pkgs.cudaPackages.libcufft
+              pkgs.cudaPackages.libcusparse
+              pkgs.cudaPackages.cuda_nvcc
+            ];
+          };
+        in
+        {
         buildInputs = old.buildInputs or [ ] ++ [ final.setuptools ];
-        LD_LIBRARY_PATH = "${CUDA_HOME}/lib";
+        env = (old.env or { }) // {
+          CUDA_HOME = "${cudaHome}";
+          LD_LIBRARY_PATH = "${cudaHome}/lib";
+        };
         preBuild = ''
           # Prevent the build from trying to access the default triton cache directory under /homeless-shelter
           export TRITON_CACHE_DIR=$TMPDIR
@@ -848,8 +900,8 @@ lib.composeManyExtensions [
 
       # Setuptools >= 60 broke build_py_2to3
       docutils = prev.docutils.overridePythonAttrs (
-        _: lib.optionalAttrs (lib.versionOlder prev.docutils.version "0.16" && lib.versionAtLeast prev.setuptools.version "60") {
-          SETUPTOOLS_USE_DISTUTILS = "stdlib";
+        old: lib.optionalAttrs (lib.versionOlder prev.docutils.version "0.16" && lib.versionAtLeast prev.setuptools.version "60") {
+          env = (old.env or { }) // { SETUPTOOLS_USE_DISTUTILS = "stdlib"; };
         }
       );
 
@@ -940,14 +992,14 @@ lib.composeManyExtensions [
           format = lib.optionalString (!(old.src.isWheel or false)) "setuptools";
           buildInputs = old.buildInputs or [ ] ++ [ gdal ];
           nativeBuildInputs = old.nativeBuildInputs or [ ]
-            ++ lib.optionals ((old.src.isWheel or false) && (!pkgs.stdenv.isDarwin)) [ pkgs.autoPatchelfHook ]
+            ++ lib.optionals ((old.src.isWheel or false) && (!pkgs.stdenv.hostPlatform.isDarwin)) [ pkgs.autoPatchelfHook ]
             # for gdal-config
             ++ [ gdal ];
         }
       );
 
       flatbuffers = prev.flatbuffers.overrideAttrs (old: {
-        VERSION = old.version;
+        env = (old.env or { }) // { VERSION = old.version; };
       });
 
       gdal = prev.gdal.overridePythonAttrs (
@@ -981,9 +1033,9 @@ lib.composeManyExtensions [
         old: {
           buildInputs = old.buildInputs or [ ] ++ [
             pkgs.libGLU
-            pkgs.xorg.libXcursor
-            pkgs.xorg.libXft
-            pkgs.xorg.libXinerama
+            pkgs.libxcursor
+            pkgs.libxft
+            pkgs.libxinerama
           ];
         }
       );
@@ -1011,7 +1063,7 @@ lib.composeManyExtensions [
         (
           let
             githubHash = {
-              "0.2.1" = "sha256-XEhu6M1hFi3/gAKZcei7KJSrIhhlZhlvZvbfyA6VLR4=";
+              "0.2.1" = "sha256-8xgHhrV9gdE5b9meNr2rRxPbufRPVy2kClZeIRoEZgM=";
               "0.2.2" = "sha256-KWwefJ3CfOUGCgAm7AhFlIxRF9qxNEo3npGOxVJ23FY=";
               "0.2.3" = "sha256-2JnyO0wxkV49R/0wzDb/PnUWWHi3ckwK4nVe7dWeH1k=";
               "0.2.4" = "sha256-GdQJvVPsWgC1z7La9h11x2pRAP+L998yImhTFrFT5l8=";
@@ -1054,11 +1106,13 @@ lib.composeManyExtensions [
 
         outputs = [ "out" "dev" ];
 
-        GRPC_BUILD_WITH_BORING_SSL_ASM = "";
-        GRPC_PYTHON_BUILD_SYSTEM_OPENSSL = 1;
-        GRPC_PYTHON_BUILD_SYSTEM_ZLIB = 1;
-        GRPC_PYTHON_BUILD_SYSTEM_CARES = 1;
-        DISABLE_LIBC_COMPATIBILITY = 1;
+        env = (old.env or { }) // {
+          GRPC_BUILD_WITH_BORING_SSL_ASM = "";
+          GRPC_PYTHON_BUILD_SYSTEM_OPENSSL = "1";
+          GRPC_PYTHON_BUILD_SYSTEM_ZLIB = "1";
+          GRPC_PYTHON_BUILD_SYSTEM_CARES = "1";
+          DISABLE_LIBC_COMPATIBILITY = "1";
+        };
       });
 
       grpcio-tools = prev.grpcio-tools.overridePythonAttrs (_old: {
@@ -1097,8 +1151,10 @@ lib.composeManyExtensions [
               ++ lib.optionals mpiSupport [ final.mpi4py pkgs.openssh ]
             ;
             preBuild = if mpiSupport then "export CC=${mpi}/bin/mpicc" else "";
-            HDF5_DIR = "${pkgs.hdf5}";
-            HDF5_MPI = if mpiSupport then "ON" else "OFF";
+            env = (old.env or { }) // {
+              HDF5_DIR = "${pkgs.hdf5}";
+              HDF5_MPI = if mpiSupport then "ON" else "OFF";
+            };
             # avoid strict pinning of numpy
             postPatch = ''
               substituteInPlace setup.py --replace-warn "numpy ==" "numpy >="
@@ -1127,7 +1183,7 @@ lib.composeManyExtensions [
       hidapi = prev.hidapi.overridePythonAttrs (
         old: {
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ pkgs.libusb1 ];
-          postPatch = lib.optionalString stdenv.isLinux ''
+          postPatch = lib.optionalString stdenv.hostPlatform.isLinux ''
             libusb=${pkgs.libusb1.dev}/include/libusb-1.0
             test -d $libusb || { echo "ERROR: $libusb doesn't exist, please update/fix this build expression."; exit 1; }
             sed -i -e "s|/usr/include/libusb-1.0|$libusb|" setup.py
@@ -1225,14 +1281,6 @@ lib.composeManyExtensions [
             pkgs.zstd
             pkgs.zlib
           ];
-        }
-      );
-
-      # importlib-metadata has an incomplete dependency specification
-      importlib-metadata = prev.importlib-metadata.overridePythonAttrs (
-        old: {
-          propagatedBuildInputs = old.propagatedBuildInputs or [ ]
-            ++ lib.optionals final.python.isPy2 [ final.pathlib2 ];
         }
       );
 
@@ -1486,7 +1534,7 @@ lib.composeManyExtensions [
             export LLVM_CONFIG=${llvm.dev}/bin/llvm-config
           '';
 
-          __impureHostDeps = lib.optionals pkgs.stdenv.isDarwin [ "/usr/lib/libm.dylib" ];
+          __impureHostDeps = lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ "/usr/lib/libm.dylib" ];
 
           passthru = old.passthru // { inherit llvm; };
         }
@@ -1503,12 +1551,20 @@ lib.composeManyExtensions [
       );
 
       lxml = prev.lxml.overridePythonAttrs (
-        old: lib.optionalAttrs (!(old.src.isWheel or false)) {
+        # The attribute names returned here must not depend on `old.src`:
+        # nixpkgs' lxml derives `src` from `finalAttrs`, so branching the
+        # attrset shape on it causes infinite recursion.
+        old:
+        let
+          isSrc = !(old.src.isWheel or false);
+        in
+        {
           nativeBuildInputs = with pkgs.buildPackages;
             old.nativeBuildInputs or [ ]
-            ++ [ pkg-config libxml2.dev libxslt.dev ]
-            ++ lib.optionals stdenv.isDarwin [ xcodebuild ];
-          buildInputs = old.buildInputs or [ ] ++ [ pkgs.libxml2 pkgs.libxslt pkgs.zlib ];
+            ++ lib.optionals isSrc ([ pkg-config libxml2.dev libxslt.dev ]
+            ++ lib.optionals stdenv.hostPlatform.isDarwin [ xcodebuild ]);
+          buildInputs = old.buildInputs or [ ]
+            ++ lib.optionals isSrc [ pkgs.libxml2 pkgs.libxslt pkgs.zlib ];
         }
       );
 
@@ -1559,7 +1615,7 @@ lib.composeManyExtensions [
               libs = {
                 system_freetype = true;
                 system_qhull = true;
-              } // lib.optionalAttrs stdenv.isDarwin {
+              } // lib.optionalAttrs stdenv.hostPlatform.isDarwin {
                 # LTO not working in darwin stdenv, see Nixpkgs #19312
                 enable_lto = false;
               };
@@ -1567,12 +1623,15 @@ lib.composeManyExtensions [
           };
 
           inherit (pkgs) tk tcl wayland qhull;
-          inherit (pkgs.xorg) libX11;
+          libX11 = pkgs.libx11;
           mpl39 = lib.versionAtLeast prev.matplotlib.version "3.9.0";
           isSrc = !(old.src.isWheel or false);
         in
         {
-          XDG_RUNTIME_DIR = "/tmp";
+          env = (old.env or { }) // {
+            XDG_RUNTIME_DIR = "/tmp";
+            MPLSETUPCFG = "${pkgs.writeText "mplsetup.cfg" (lib.generators.toINI { } passthru.config)}";
+          };
 
           buildInputs = old.buildInputs or [ ] ++ [
             pkgs.which
@@ -1605,11 +1664,10 @@ lib.composeManyExtensions [
 
           # Clang doesn't understand -fno-strict-overflow, and matplotlib
           # builds with -Werror
-          hardeningDisable = lib.optionals stdenv.isDarwin [ "strictoverflow" ];
+          hardeningDisable = lib.optionals stdenv.hostPlatform.isDarwin [ "strictoverflow" ];
 
           passthru = old.passthru or { } // passthru;
 
-          MPLSETUPCFG = pkgs.writeText "mplsetup.cfg" (lib.generators.toINI { } passthru.config);
 
           # Matplotlib tries to find Tcl/Tk by opening a Tk window and asking
           # the corresponding interpreter object for its library paths. This
@@ -1624,7 +1682,7 @@ lib.composeManyExtensions [
             lib.optionalString isSrc (
               lib.optionalString enableTk ''
                 sed -i '/final.tcl_tk_cache = None/s|None|${tcl_tk_cache}|' setupext.py
-              '' + lib.optionalString (stdenv.isLinux && interactive) ''
+              '' + lib.optionalString (stdenv.hostPlatform.isLinux && interactive) ''
                 # fix paths to libraries in dlopen calls (headless detection)
                 substituteInPlace src/_c_internal_utils.c \
                   --replace-warn libX11.so.6 ${libX11}/lib/libX11.so.6 \
@@ -1738,8 +1796,8 @@ lib.composeManyExtensions [
 
           envAttrs =
             if old ? env
-            then { env = old.env // { inherit MYPY_USE_MYPYC; }; }
-            else { inherit MYPY_USE_MYPYC; };
+            then { env = old.env // { MYPY_USE_MYPYC = if MYPY_USE_MYPYC then "1" else "0"; }; }
+            else { env.MYPY_USE_MYPYC = if MYPY_USE_MYPYC then "1" else "0"; };
         in
         {
           buildInputs = old.buildInputs or [ ] ++ [
@@ -1751,7 +1809,7 @@ lib.composeManyExtensions [
           # when testing reduce optimisation level to drastically reduce build time
           # (default is 3)
           # MYPYC_OPT_LEVEL = 1;
-        } // envAttrs // lib.optionalAttrs (old.format != "wheel") {
+        } // envAttrs // lib.optionalAttrs ((old.format or null) != "wheel") {
           # FIXME: Remove patch after upstream has decided the proper solution.
           #        https://github.com/python/mypy/pull/11143
           patches = old.patches or [ ] ++ lib.optionals (lib.versionAtLeast old.version "0.900" && lib.versionOlder old.version "0.940") [
@@ -1797,11 +1855,13 @@ lib.composeManyExtensions [
           ];
 
           # Variables used to configure the build process
-          USE_NCCONFIG = "0";
-          HDF5_DIR = lib.getDev pkgs.hdf5;
-          NETCDF4_DIR = pkgs.netcdf;
-          CURL_DIR = pkgs.curl.dev;
-          JPEG_DIR = pkgs.libjpeg.dev;
+          env = (old.env or { }) // {
+            USE_NCCONFIG = "0";
+            HDF5_DIR = "${lib.getDev pkgs.hdf5}";
+            NETCDF4_DIR = "${pkgs.netcdf}";
+            CURL_DIR = "${pkgs.curl.dev}";
+            JPEG_DIR = "${pkgs.libjpeg.dev}";
+          };
         }
       );
 
@@ -1843,6 +1903,10 @@ lib.composeManyExtensions [
           '';
           preConfigure = ''
             export NPY_NUM_BUILD_JOBS=$NIX_BUILD_CORES
+          '' + lib.optionalString (lib.versionOlder prev.numpy.version "2.0.0" && final.pythonOlder "3.12") ''
+            # numpy.distutils needs distutils.msvccompiler, which setuptools'
+            # bundled distutils dropped; use the stdlib copy (Python <= 3.11).
+            export SETUPTOOLS_USE_DISTUTILS=stdlib
           '';
           passthru = old.passthru // {
             inherit blas;
@@ -1901,36 +1965,16 @@ lib.composeManyExtensions [
         ];
         buildInputs = old.buildInputs or [ ] ++ [
           pkgs.libusb1
-          pkgs.xorg.libXfixes
-          pkgs.xorg.libXxf86vm
-        ] ++ lib.optionals stdenv.isLinux [
+          pkgs.libxfixes
+          pkgs.libxxf86vm
+        ] ++ lib.optionals stdenv.hostPlatform.isLinux [
           pkgs.udev
         ] ++ lib.optionals (lib.versionAtLeast prev.open3d.version "0.16.0" && !pkgs.mesa.meta.broken) [
           pkgs.mesa
-        ] ++ lib.optionals (lib.versionAtLeast prev.open3d.version "0.16.0") [
-          (
-            pkgs.symlinkJoin {
-              name = "llvm-with-ubuntu-compatible-symlink";
-              paths =
-                let
-                  llvmVersion = "12";
-                  llvmPkg = pkgs."llvm_${llvmVersion}";
-                in
-                [
-                  llvmPkg.lib
-                  (pkgs.runCommand "llvm-ubuntu-compatible-symlink" { }
-                    ''
-                      mkdir -p "$out/lib/";
-                      ln -s "${llvmPkg.lib}/lib/libLLVM-${llvmVersion}.so" "$out/lib/libLLVM-${llvmVersion}.so.1"
-                    ''
-                  )
-                ];
-            }
-          )
         ];
 
         # Patch the dylib in the binary distribution to point to the nix build of libomp
-        preFixup = lib.optionalString (stdenv.isDarwin && lib.versionAtLeast prev.open3d.version "0.16.0") ''
+        preFixup = lib.optionalString (stdenv.hostPlatform.isDarwin && lib.versionAtLeast prev.open3d.version "0.16.0") ''
           install_name_tool -change \
             /opt/homebrew/opt/libomp/lib/libomp.dylib \
             ${pkgs.llvmPackages.openmp}/lib/libomp.dylib \
@@ -1963,7 +2007,7 @@ lib.composeManyExtensions [
         old: lib.optionalAttrs (!(old.src.isWheel or false)) {
           # Disable OpenCL on macOS
           # Can't use cmakeFlags because cmake is called by setup.py
-          CMAKE_ARGS = lib.optionalString stdenv.isDarwin "-DWITH_OPENCL=OFF";
+          env = (old.env or { }) // { CMAKE_ARGS = lib.optionalString stdenv.hostPlatform.isDarwin "-DWITH_OPENCL=OFF"; };
 
           nativeBuildInputs = [ cmake ] ++ old.nativeBuildInputs;
           buildInputs = [
@@ -1984,7 +2028,9 @@ lib.composeManyExtensions [
       openexr = prev.openexr.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ] ++ [ pkgs.openexr pkgs.ilmbase ];
-          NIX_CFLAGS_COMPILE = [ "-I${pkgs.openexr.dev}/include/OpenEXR" "-I${pkgs.ilmbase.dev}/include/OpenEXR" ];
+          env = (old.env or { }) // {
+            NIX_CFLAGS_COMPILE = "-I${pkgs.openexr.dev}/include/OpenEXR -I${pkgs.ilmbase.dev}/include/OpenEXR";
+          };
         }
       );
 
@@ -2037,7 +2083,7 @@ lib.composeManyExtensions [
               "3.9.5" = "sha256-OFtaHZa7wUrUxhM8DkaqAP3dYZJdFGrz1jOtCIGsbbY=";
               "3.9.1" = "sha256-4aMVYwsLYjA8yoKiauMHBEi2cMN6MQla4sK92gLfx3k=";
               "3.9.0" = "sha256-nLRluFt6dErLJUJ4W64G9o8qLTL1IKNKVtNqpN9YUNU=";
-              "3.8.14" = "sha256-/1NcXGYOjCIVsFee7qgmCjnYPJnDEtyHMKJ5sBamhWE=";
+              "3.8.14" = "sha256-qUlm5ScGQvNoCCjzR5cQxdKH6wbmVmZmp9WdGl/qm3Q=";
               "3.8.13" = "sha256-pIxhev7Ap6r0UVYeOra/YAtbjTjn72JodhdCZIbA6lU=";
               "3.8.12" = "sha256-/1NcXGYOjCIVsFee7qgmCjnYPJnDEtyHMKJ5sBamhWE=";
               "3.8.11" = "sha256-TFoagWUtd/nJceNaptgPp4aTR/tBCmxpiZIVJwOlia4=";
@@ -2060,43 +2106,43 @@ lib.composeManyExtensions [
             };
 
             cargoHash = {
-              "3.10.7" = "sha256-MACmdptHmnifBTfB5s+CY6npAOFIrh0zvrIImYghGsw=";
-              "3.10.6" = "sha256-SNdwqb47dJ084TMNsm2Btks1UCDerjSmSrQQUiGbx50=";
-              "3.10.5" = "sha256-yhLKw4BhdIHgcu4iVlXQlHk/8J+3NK6LlmSWbm/5y4Q=";
-              "3.10.4" = "sha256-3///vbnCUeMVi2Yej8IR3ensQntA+E0su0GxhMN+2Rs=";
-              "3.10.3" = "sha256-ilGq+/gPSuNwURUWy2ZxInzmUv+PxYMxd8esxrMpr2o=";
-              "3.9.10" = "sha256-2eRV+oZQvsWWJ4AUTeuE0CHtTHC6jNZiX/y5uXuwvns=";
-              "3.9.7" = "sha256-IwWbd7LE/t1UEo/bdC0bXl2K8hYyvDPbyHLBIurfb/8=";
-              "3.9.5" = "sha256-ErKqQXuSWUr3wav3SE6YpkCma3DLlV8VOsCjtvTf13M=";
-              "3.9.1" = "sha256-2eRV+oZQvsWWJ4AUTeuE0CHtTHC6jNZiX/y5uXuwvns=";
-              "3.9.0" = "sha256-BsRs7noHkpa74pVw5X1t+gA35XrJRBI33XYQIzXEtXA=";
-              "3.8.14" = "sha256-PTfwnQW4q9StMuLwy3yB14U8uRhKRe6n/hwpHCAYB3A=";
-              "3.8.13" = "sha256-L3qei2Qh1AXbfiZ0zh3CZ0HE8EYxFqp3xmw8g2TutXE=";
-              "3.8.12" = "sha256-OAF1qyHLy8c1o7FNKMwzuumq1bA7x1mFzSAS/Ml7M34=";
-              "3.8.11" = "sha256-/x+0/I3WFxPwVu2LliTgr42SuJX7VjOLe/SGai5OgAw=";
-              "3.8.10" = "sha256-AcrTEHv7GYtGe4fXYsM24ElrzfhnOxLYlaon1ZrlD4A=";
-              "3.8.9" = "sha256-ogkTRRykLF2dTOxilsfwsRH+Au/O0e1kL1e9sFOFLeY=";
-              "3.8.8" = "sha256-AK4HtqPKg2O2FeLHCbY9o+N1BV4QFMNaHVE1NaFYHa4=";
-              "3.8.7" = "sha256-JBO8nl0sC+XIn17vI7hC8+nA1HYI9jfvZrl9nCE3k1s=";
-              "3.8.6" = "sha256-8T//q6nQoZhh8oJWDCeQf3gYRew58dXAaxkYELY4CJM=";
-              "3.8.5" = "sha256-JtUCJ3TP9EKGcddeyW1e/72k21uKneq9SnZJeLvn9Os=";
-              "3.8.4" = "sha256-O2W9zO7qHWG+78T+uECICAmecaSIbTTJPktJIPZYElE=";
-              "3.8.3" = "sha256-oSZO4cN1sJKd0T7pYrKG63is8AZMKaLRZqj5UCVY/14=";
+              "3.10.7" = "sha256-zXzz9WAEARSVhMRT5U7a0K/EHb74+qErzbWNpPXwdsE=";
+              "3.10.6" = "sha256-FONzOuF+FU4gKesnqyVOwy0Z9abIF2kv/GHM+pwaCJs=";
+              "3.10.5" = "sha256-tMFMyxJxWygD3xJ1yNw2cjd4KGVUviu1TB7OXkgzN0Y=";
+              "3.10.4" = "sha256-GROg3oeln0MFt44QD4ba+mzyGzNRCyz6UIiIQXuBs78=";
+              "3.10.3" = "sha256-fBFU2hclHbCPjYarf68OA5BGFfRbn+lbfY6/sCwUXHc=";
+              "3.9.10" = "sha256-gtS/pH0DuWgPoGpdJOStFfGj4ZWsjVPk26/RGThX65g=";
+              "3.9.7" = "sha256-dpHf2wVSDSocQPy7SX39nzcbLjjtkbO47a8tLn71KR0=";
+              "3.9.5" = "sha256-4gwXF1wwP+ORX/n5/k07PcauK3BTOuVpZF36M+WfEJ0=";
+              "3.9.1" = "sha256-WICBudjRFjFhT4PreCXoVaDmL1JzsOhYqLO5CPIh+8o=";
+              "3.9.0" = "sha256-C+at0Ox8kIAT1kK0C7Cf/DJBBf/kVwIhDLTmW8vl+VI=";
+              "3.8.14" = "sha256-PO/gZ8JDDNdzHawSr1zIuQ6rzv6nQR8cQA8PPdIuc0Y=";
+              "3.8.13" = "sha256-u7QCiqC8U2/0GCh1yz96oNnUkRHkYQbE/xGooaxt1pA=";
+              "3.8.12" = "sha256-baSwTBzNePQ9kW8trcrcOljhEn90vm34Eh9WmYP5ugw=";
+              "3.8.11" = "sha256-xOhtnqhmLNvy2REwlC5ETo+2Ik0BYooNGrR/B29GC3Y=";
+              "3.8.10" = "sha256-2Lk80+4Yshv+WfDYLzWoQbC8wvxdywFhspPRg67hIgQ=";
+              "3.8.9" = "sha256-ZVcKitU/2AT6FFqEsJymEJbLyHp0x2/wiwN+9QBsMmo=";
+              "3.8.8" = "sha256-GUfvbUooM4mBy3C2fFeP6JfAZOowzk86RzjhGPk8NBc=";
+              "3.8.7" = "sha256-Q0PgPYA5rATR9tAN29cip2ibD7E+H2Ikk3T3eWpNl6U=";
+              "3.8.6" = "sha256-fS9bizOxFNyNTtF7t5bCzps1HM+TV/KPqEY1Gg64+p4=";
+              "3.8.5" = "sha256-2c3ZjA9tpfVv0yBIgPve9LF5kYNzzD/QOBSZbnxZ8JM=";
+              "3.8.4" = "sha256-OVC2bl7Kjw/2EJtJaBE6LFqPdFfCInHh1FMJSgUfslk=";
+              "3.8.3" = "sha256-VQrWBvCv5GlxHL1RoHObLNlvCIj2+6BWKInb3e7eV4g=";
             }.${old.version};
 
           in
           {
             inherit src;
-            cargoDeps = pkgs.rustPlatform.fetchCargoTarball {
+            cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
               inherit src;
               name = "${old.pname}-${old.version}";
-              sha256 = cargoHash;
+              hash = cargoHash;
             };
             nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
               pkgs.rustPlatform.cargoSetupHook # handles `importCargoLock`
               pkgs.rustPlatform.maturinBuildHook # orjson is based on maturin
             ];
-            buildInputs = old.buildInputs or [ ] ++ lib.optionals pkgs.stdenv.isDarwin [ pkgs.libiconv ];
+            buildInputs = old.buildInputs or [ ] ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ];
           }
         )
       );
@@ -2111,7 +2157,7 @@ lib.composeManyExtensions [
 
       pandas = prev.pandas.overridePythonAttrs (old: lib.optionalAttrs (!(old.src.isWheel or false)) {
         nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkg-config ];
-        buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.isDarwin [ pkgs.libcxx ];
+        buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.libcxx ];
 
         dontUseMesonConfigure = true;
 
@@ -2126,7 +2172,7 @@ lib.composeManyExtensions [
             substituteInPlace pyproject.toml \
               --replace-warn 'meson-python==0.13.1' 'meson-python'
           fi
-        '' + lib.optionalString (!(old.src.isWheel or false) && stdenv.isDarwin) ''
+        '' + lib.optionalString (!(old.src.isWheel or false) && stdenv.hostPlatform.isDarwin) ''
           if [ -f setup.py ]; then
             cpp_sdk="${lib.getDev pkgs.libcxx}/include/c++/v1";
             echo "Adding $cpp_sdk to the setup.py common_include variable"
@@ -2168,8 +2214,8 @@ lib.composeManyExtensions [
       );
 
       pdal = prev.pdal.overridePythonAttrs (
-        _old: {
-          PDAL_CONFIG = "${pkgs.pdal}/bin/pdal-config";
+        old: {
+          env = (old.env or { }) // { PDAL_CONFIG = "${pkgs.pdal}/bin/pdal-config"; };
         }
       );
 
@@ -2200,7 +2246,7 @@ lib.composeManyExtensions [
             pkgs.rustPlatform.cargoSetupHook
             pkgs.rustPlatform.maturinBuildHook
           ];
-          buildInputs = old.buildInputs or [ ] ++ lib.optionals pkgs.stdenv.isDarwin [
+          buildInputs = old.buildInputs or [ ] ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
             pkgs.libiconv
           ];
         }
@@ -2220,16 +2266,28 @@ lib.composeManyExtensions [
       pillow = prev.pillow.overridePythonAttrs (
         old:
         let
-          preConfigure = (old.preConfigure or "") + pkgs.python3.pkgs.pillow.preConfigure;
+          getLibAndInclude = pkg: ''"${pkg.out}/lib", "${lib.getDev pkg}/include"'';
+          # Mirrors nixpkgs' pillow preConfigure, but tolerant of older setup.py
+          # files that lack some of these *_ROOT settings (e.g. AVIF_ROOT < 11.2).
+          preConfigure = (old.preConfigure or "") + ''
+            substituteInPlace setup.py \
+              --replace-quiet 'AVIF_ROOT = None' 'AVIF_ROOT = ${getLibAndInclude pkgs.libavif}' \
+              --replace-quiet 'IMAGEQUANT_ROOT = None' 'IMAGEQUANT_ROOT = ${getLibAndInclude pkgs.libimagequant}' \
+              --replace-quiet 'JPEG2K_ROOT = None' 'JPEG2K_ROOT = ${getLibAndInclude pkgs.openjpeg}'
+
+            # Build with X11 support
+            export LDFLAGS="$LDFLAGS -L${pkgs.libxcb}/lib"
+            export CFLAGS="$CFLAGS -I${pkgs.libxcb.dev}/include"
+          '';
         in
         {
           nativeBuildInputs = old.nativeBuildInputs or [ ]
             ++ [ pkg-config final.pytest-runner ];
           buildInputs = with pkgs; old.buildInputs or [ ]
             ++ [ freetype libjpeg zlib libtiff libxcrypt libwebp tcl lcms2 ]
-            ++ lib.optionals (lib.versionAtLeast old.version "7.1.0") [ xorg.libxcb ]
-            ++ lib.optionals final.isPyPy [ tk xorg.libX11 ];
-          preConfigure = lib.optionals (old.format != "wheel") [ preConfigure ];
+            ++ lib.optionals (lib.versionAtLeast old.version "7.1.0") [ libxcb ]
+            ++ lib.optionals final.isPyPy [ tk libx11 ];
+          preConfigure = lib.optionalString (!(old.src.isWheel or false)) preConfigure;
 
           # https://github.com/nix-community/poetry2nix/issues/1139
           patches = (old.patches or [ ]) ++ pkgs.lib.optionals (!(old.src.isWheel or false) && old.version == "9.5.0") [
@@ -2314,8 +2372,10 @@ lib.composeManyExtensions [
 
       prophet = prev.prophet.overridePythonAttrs (old: {
         propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ pkgs.cmdstan final.cmdstanpy ];
-        PROPHET_REPACKAGE_CMDSTAN = "false";
-        CMDSTAN = "${pkgs.cmdstan}";
+        env = (old.env or { }) // {
+          PROPHET_REPACKAGE_CMDSTAN = "false";
+          CMDSTAN = "${pkgs.cmdstan}";
+        };
       });
 
       psycopg-c = prev.psycopg-c.overridePythonAttrs (
@@ -2324,26 +2384,27 @@ lib.composeManyExtensions [
         }
       );
 
+      # nixpkgs' postgresql no longer puts pg_config on PATH; libpq provides it.
       psycopg2 = prev.psycopg2.overridePythonAttrs (
         old: {
-          buildInputs = old.buildInputs or [ ]
-            ++ lib.optionals stdenv.isDarwin [ pkgs.openssl ];
-          nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.postgresql ];
+          buildInputs = old.buildInputs or [ ] ++ [ pkgs.libpq ]
+            ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.openssl ];
+          nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.libpq.pg_config ];
         }
       );
 
       psycopg2-binary = prev.psycopg2-binary.overridePythonAttrs (
         old: {
-          buildInputs = old.buildInputs or [ ]
-            ++ lib.optionals stdenv.isDarwin [ pkgs.openssl ];
-          nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.postgresql ];
+          buildInputs = old.buildInputs or [ ] ++ [ pkgs.libpq ]
+            ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.openssl ];
+          nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.libpq.pg_config ];
         }
       );
 
       psycopg2cffi = prev.psycopg2cffi.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ]
-            ++ lib.optionals stdenv.isDarwin [ pkgs.openssl ];
+            ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.openssl ];
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.postgresql ];
         }
       );
@@ -2355,17 +2416,17 @@ lib.composeManyExtensions [
       pycrdt =
         let
           hashes = {
-            "0.9.11" = "sha256-qKrYCkSP8f/oQytfc1xvBX6gt26D3Z/5bbzKPO0e0tQ=";
+            "0.9.11" = "sha256-uIq/vUYcz5njgMhptfX6wkCfHxysQWBWQEp7+5RffIo=";
           };
         in
         prev.pycrdt.overridePythonAttrs (old: {
-          cargoDeps = pkgs.rustPlatform.fetchCargoTarball {
+          cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
             inherit (old) src;
             name = "${old.pname}-${old.version}";
-            sha256 = hashes.${old.version};
+            hash = hashes.${old.version};
           };
 
-          buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.isDarwin [
+          buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [
             pkgs.libiconv
           ];
 
@@ -2423,20 +2484,22 @@ lib.composeManyExtensions [
                 export PYARROW_PARALLEL=$NIX_BUILD_CORES
               '';
 
-              PARQUET_HOME = _arrow-cpp;
-              inherit ARROW_HOME;
+              env = (old.env or { }) // {
+                PARQUET_HOME = "${_arrow-cpp}";
+                ARROW_HOME = "${ARROW_HOME}";
 
-              PYARROW_BUILD_TYPE = "release";
-              PYARROW_WITH_FLIGHT = if _arrow-cpp.enableFlight then 1 else 0;
-              PYARROW_WITH_DATASET = 1;
-              PYARROW_WITH_PARQUET = 1;
-              PYARROW_CMAKE_OPTIONS = [
-                "-DCMAKE_INSTALL_RPATH=${ARROW_HOME}/lib"
+                PYARROW_BUILD_TYPE = "release";
+                PYARROW_WITH_FLIGHT = if _arrow-cpp.enableFlight then "1" else "0";
+                PYARROW_WITH_DATASET = "1";
+                PYARROW_WITH_PARQUET = "1";
+                PYARROW_CMAKE_OPTIONS = lib.concatStringsSep " " [
+                  "-DCMAKE_INSTALL_RPATH=${ARROW_HOME}/lib"
 
-                # This doesn't use setup hook to call cmake so we need to workaround #54606
-                # ourselves
-                "-DCMAKE_POLICY_DEFAULT_CMP0025=NEW"
-              ];
+                  # This doesn't use setup hook to call cmake so we need to workaround #54606
+                  # ourselves
+                  "-DCMAKE_POLICY_DEFAULT_CMP0025=NEW"
+                ];
+              };
 
               dontUseCmakeConfigure = true;
             }
@@ -2483,7 +2546,7 @@ lib.composeManyExtensions [
             pkgs.libpng
             pkgs.libjpeg
             pkgs.portmidi
-            pkgs.xorg.libX11
+            pkgs.libx11
             pkgs.freetype
           ];
 
@@ -2534,7 +2597,7 @@ lib.composeManyExtensions [
           buildInputs = old.buildInputs or [ ] ++ [
             pkgs.cairo
             pkgs.glib
-          ] ++ lib.optionals stdenv.isDarwin [ pkgs.ncurses ];
+          ] ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.ncurses ];
 
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [
             final.pycairo
@@ -2620,13 +2683,13 @@ lib.composeManyExtensions [
 
       pyodbc = prev.pyodbc.overridePythonAttrs (
         old: lib.optionalAttrs (old.src.isWheel or false) {
-          preFixup = old.preFixup or "" + lib.optionalString stdenv.isLinux ''
-            addAutoPatchelfSearchPath ${pkgs.unixODBC}
-          '' + lib.optionalString stdenv.isDarwin ''
+          preFixup = old.preFixup or "" + lib.optionalString stdenv.hostPlatform.isLinux ''
+            addAutoPatchelfSearchPath ${pkgs.unixodbc}
+          '' + lib.optionalString stdenv.hostPlatform.isDarwin ''
             if [ -e /opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib ]; then
               install_name_tool -change \
                 /opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib \
-                ${lib.getLib pkgs.unixODBC}/lib/libodbc.2.dylib \
+                ${lib.getLib pkgs.unixodbc}/lib/libodbc.2.dylib \
                 $out/${final.python.sitePackages}/pyodbc.cpython-*-darwin.so
             fi
           '';
@@ -2653,10 +2716,12 @@ lib.composeManyExtensions [
       );
 
       pyproj = prev.pyproj.overridePythonAttrs (
-        _old: {
-          PROJ_DIR = "${pkgs.proj}";
-          PROJ_LIBDIR = "${pkgs.proj}/lib";
-          PROJ_INCDIR = "${pkgs.proj.dev}/include";
+        old: {
+          env = (old.env or { }) // {
+            PROJ_DIR = "${pkgs.proj}";
+            PROJ_LIBDIR = "${pkgs.proj}/lib";
+            PROJ_INCDIR = "${pkgs.proj.dev}/include";
+          };
         }
       );
 
@@ -2672,7 +2737,7 @@ lib.composeManyExtensions [
         # see https://github.com/NixOS/nixpkgs/blob/93568862a610dc1469dc40b15c1096a9357698ac/pkgs/development/python-modules/pyscard/default.nix
         let
           inherit (pkgs) PCSC pcsclite;
-          withApplePCSC = stdenv.isDarwin;
+          withApplePCSC = stdenv.hostPlatform.isDarwin;
         in
         {
           postPatch =
@@ -2688,8 +2753,10 @@ lib.composeManyExtensions [
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ (
             if withApplePCSC then [ PCSC ] else [ pcsclite ]
           );
-          NIX_CFLAGS_COMPILE = lib.optionalString (! withApplePCSC)
-            "-I ${lib.getDev pcsclite}/include/PCSC";
+          env = (old.env or { }) // {
+            NIX_CFLAGS_COMPILE = lib.optionalString (! withApplePCSC)
+              "-I ${lib.getDev pcsclite}/include/PCSC";
+          };
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ swig ];
         }
       );
@@ -2800,7 +2867,7 @@ lib.composeManyExtensions [
               pkgs.gtk3
               pkgs.speechd
               pkgs.postgresql
-              pkgs.unixODBC
+              pkgs.unixodbc
             ];
           }
         );
@@ -2836,11 +2903,9 @@ lib.composeManyExtensions [
                 final.pyqt6-sip
                 final.sip
                 final.pyqt-builder
-                pkgs.xorg.lndir
+                pkgs.lndir
                 pkgs.qt6.qmake
-              ] ++ lib.optionals isWheel [
-                pkgs.qt6.full # building from source doesn't properly pick up libraries from pyqt6-qt6
-              ];
+              ] ++ lib.optionals isWheel qt6Full; # building from source doesn't properly pick up libraries from pyqt6-qt6
               patches = lib.optionals (!isWheel) [
                 confirm-license
               ];
@@ -2884,28 +2949,27 @@ lib.composeManyExtensions [
           pkgs.gst_all_1.gst-plugins-base
           pkgs.gst_all_1.gstreamer
           pkgs.postgresql.lib
-          pkgs.unixODBC
+          pkgs.unixodbc
           pkgs.pcsclite
-          pkgs.xorg.libxcb
-          pkgs.xorg.xcbutil
-          pkgs.xorg.xcbutilcursor
-          pkgs.xorg.xcbutilerrors
-          pkgs.xorg.xcbutilimage
-          pkgs.xorg.xcbutilkeysyms
-          pkgs.xorg.xcbutilrenderutil
-          pkgs.xorg.xcbutilwm
+          pkgs.libxcb
+          pkgs.libxcb-util
+          pkgs.libxcb-cursor
+          pkgs.libxcb-errors
+          pkgs.libxcb-image
+          pkgs.libxcb-keysyms
+          pkgs.libxcb-render-util
+          pkgs.libxcb-wm
           pkgs.libdrm
           pkgs.pulseaudio
         ];
       });
 
-      pyside6-essentials = prev.pyside6-essentials.overridePythonAttrs (old: lib.optionalAttrs stdenv.isLinux {
+      pyside6-essentials = prev.pyside6-essentials.overridePythonAttrs (old: lib.optionalAttrs stdenv.hostPlatform.isLinux {
         autoPatchelfIgnoreMissingDeps = [ "libmysqlclient.so.21" "libmimerapi.so" "libQt6EglFsKmsGbmSupport.so*" ];
         preFixup = ''
           addAutoPatchelfSearchPath ${final.shiboken6}/${final.python.sitePackages}/shiboken6
         '';
-        propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [
-          pkgs.qt6.full
+        propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ qt6Full ++ [
           pkgs.libxkbcommon
           pkgs.gtk3
           pkgs.speechd
@@ -2913,16 +2977,16 @@ lib.composeManyExtensions [
           pkgs.gst_all_1.gst-plugins-base
           pkgs.gst_all_1.gstreamer
           pkgs.postgresql.lib
-          pkgs.unixODBC
+          pkgs.unixodbc
           pkgs.pcsclite
-          pkgs.xorg.libxcb
-          pkgs.xorg.xcbutil
-          pkgs.xorg.xcbutilcursor
-          pkgs.xorg.xcbutilerrors
-          pkgs.xorg.xcbutilimage
-          pkgs.xorg.xcbutilkeysyms
-          pkgs.xorg.xcbutilrenderutil
-          pkgs.xorg.xcbutilwm
+          pkgs.libxcb
+          pkgs.libxcb-util
+          pkgs.libxcb-cursor
+          pkgs.libxcb-errors
+          pkgs.libxcb-image
+          pkgs.libxcb-keysyms
+          pkgs.libxcb-render-util
+          pkgs.libxcb-wm
           pkgs.libdrm
           pkgs.pulseaudio
         ];
@@ -2935,7 +2999,7 @@ lib.composeManyExtensions [
         '';
       });
 
-      pyside6-addons = prev.pyside6-addons.overridePythonAttrs (_old: lib.optionalAttrs stdenv.isLinux {
+      pyside6-addons = prev.pyside6-addons.overridePythonAttrs (_old: lib.optionalAttrs stdenv.hostPlatform.isLinux {
         autoPatchelfIgnoreMissingDeps = [
           "libmysqlclient.so.21"
           "libmimerapi.so"
@@ -2947,10 +3011,10 @@ lib.composeManyExtensions [
         '';
         buildInputs = [
           pkgs.nss
-          pkgs.xorg.libXtst
+          pkgs.libxtst
           pkgs.alsa-lib
-          pkgs.xorg.libxshmfence
-          pkgs.xorg.libxkbfile
+          pkgs.libxshmfence
+          pkgs.libxkbfile
         ];
         postInstall = ''
           rm -r $out/${final.python.sitePackages}/PySide6/__pycache__/
@@ -2967,8 +3031,8 @@ lib.composeManyExtensions [
         #
         # See https://github.com/nix-community/poetry2nix/issues/1791 for more details.
         postFixup = ''
-          ${pkgs.xorg.lndir}/bin/lndir ${final.pyside6-essentials}/${final.python.sitePackages}/PySide6 $out/${final.python.sitePackages}/PySide6
-          ${pkgs.xorg.lndir}/bin/lndir ${final.pyside6-addons}/${final.python.sitePackages}/PySide6 $out/${final.python.sitePackages}/PySide6
+          ${pkgs.lndir}/bin/lndir ${final.pyside6-essentials}/${final.python.sitePackages}/PySide6 $out/${final.python.sitePackages}/PySide6
+          ${pkgs.lndir}/bin/lndir ${final.pyside6-addons}/${final.python.sitePackages}/PySide6 $out/${final.python.sitePackages}/PySide6
           rm -r $out/${final.python.sitePackages}/PySide6/__pycache__/
         '';
       });
@@ -3156,7 +3220,7 @@ lib.composeManyExtensions [
 
       pywavelets = prev.pywavelets.overridePythonAttrs (
         old: {
-          HDF5_DIR = "${pkgs.hdf5}";
+          env = (old.env or { }) // { HDF5_DIR = "${pkgs.hdf5}"; };
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ pkgs.hdf5 ];
         }
       );
@@ -3282,51 +3346,48 @@ lib.composeManyExtensions [
       rpds-py =
         let
           getCargoHash = version: {
-            "0.8.8" = "sha256-jg9oos4wqewIHe31c3DixIp6fssk742kqt4taWyOq4U=";
-            "0.8.10" = "sha256-D4pbEipVn1r5rrX+wDXi97nDZJyBlkdqhmbJSgQGTLU=";
-            "0.8.11" = "sha256-QZNm/b9s/qr3GHwe9wG7U9/AaQwSPHsQ0F2SFQdgPNo=";
-            "0.8.12" = "sha256-wywBytnfLBnBH2yYi2eLQjASDmFN9VqPABwMuSUxN0Q=";
-            "0.9.2" = "sha256-2LiQ+beFj9+kykObPNtqcg+F+8wBDzvWcauwDLHa7Yo=";
-            "0.10.0" = "sha256-FXjk1Y/Eol4d1xvwz0S42OycZV0cSHM36H+zjEmNPCQ=";
-            "0.10.2" = "sha256-X0Busta5y1ToLcF6/5ZiatP8m/nxFsVGW/ba0MS4hhg=";
-            "0.10.3" = "sha256-iWy6BHVsKsZB0SVrh3CVhryaavk4gAQVvRdu9xBiDRg=";
-            "0.10.4" = "sha256-JOzc6rB65oNhQqjuDNeSgRhvXg2fQDf5ogoYznaBj5Y=";
-            "0.10.5" = "sha256-WB1PaJod7Romvme+lcTR6lh9CAbg+67ptBj838b3KFc=";
-            "0.10.6" = "sha256-8bXCTrZErdE7JhuoudU/4dDndCMwvjy2a+2IY0DWDzg=";
-            "0.11.0" = "sha256-4q/m+8UKAH7q7Jr95vvpU/me0pzvYTivcFA+unfOeQ8=";
-            "0.12.0" = "sha256-jdr0xN3Pd/bCoKfLLFNGXHJ+G1ORAft6/W7VS3PbdHs=";
-            "0.13.0" = "sha256-bHfxiBSN7/SbZiyYRj01phwrpyH7Fa3xVaA3ceWZYCE=";
-            "0.13.1" = "sha256-Q6TNWCJYlHnka4N+Q2OcqSe1h066X9CZK9pUFxxUgrI=";
-            "0.13.2" = "sha256-jaLSrl0oT3Fo/F0FfLvA2wDJk/Fc3d7mBqwRqyWAOsg=";
-            "0.14.0" = "sha256-CXEmCxntkBI06JMBE4D5FD9GoWqq99d1xHBG/KOURL4=";
-            "0.14.1" = "sha256-5CKH+bbU0DGIw6v1/AsnGxsD7TidJ55lQHQuVSgbYTo=";
-            "0.14.2" = "sha256-bWFUuoi/IgIrC/g9TwDAiMvpPKe6+r/xdLf2GZIhMyE=";
-            "0.15.0" = "sha256-jFpRXcLBZJ2ZFiV3TDN4qrAi2IcJEKcPnOlU6txXqoU=";
-            "0.15.1" = "sha256-OAkKmSHhKwLkx77I7lSmJyjchIt1kAgGISfIWiqPkM8=";
-            "0.15.2" = "sha256-4hkJ39jN2V74/eJ/MQmLAx8s0DnQTfsdN1bU4Fvfiq4=";
-            "0.16.0" = "sha256-I1F9BS+0pQ7kufcK5dxfHj0LrVR8r8xM6k8mtf7emZ4=";
-            "0.16.1" = "sha256-aSXLPkRGrvyp5mLDnG2D8ZPgG9a3fX+g1KVisNtRadc=";
-            "0.16.2" = "sha256-aPmi/5UAkePf4nC2zRjXY+vZsAsiRZqTHyZZmzFHcqE=";
-            "0.17.1" = "sha256-sFutrKLa2ISxtUN7hmw2P02nl4SM6Hn4yj1kkXrNWmI=";
-            "0.18.0" = "sha256-wd1teRDhjQWlKjFIahURj0iwcfkpyUvqIWXXscW7eek=";
-            "0.18.1" = "sha256-caNEmU3K5COYa/UImE4BZYaFTc3Csi3WmnBSbFN3Yn8=";
-            "0.19.0" = "sha256-H9IAg4lh7cmGaML5PuyYoe026pBNhOyvb/cf+oZcv0c=";
-            "0.19.1" = "sha256-qIXdoCEVGCGUnTicZp4bUTJyGpFy9dwWY03lXUbxiHg=";
-            "0.20.0" = "sha256-5vbR2EbrAPJ8pb78tj/+r9nOWgQDT5aO/LUQI4kAGjU=";
-            "0.20.1" = "sha256-vqJCGlp5S2wECfgleCexCb9xegA8b6wo7YNBbcsbXqk=";
-            "0.21.0" = "sha256-VOmMNEdKHrPKJzs+D735Y52y47MubPwLlfkvB7Glh14=";
-            "0.22.3" = "sha256-m01OB4CqDowlTAiDQx6tJ7SeP3t+EtS9UZ7Jad6Ccvc=";
+            "0.8.8" = "sha256-PwMbPS2P0jiKuuyAWKOkPn7t90ftB5giFGjaiJag5pk=";
+            "0.8.10" = "sha256-vrLl3IMdmS8OI9dUUVWKDxJ+gSAhAefm7ggYFJiNLrM=";
+            "0.8.11" = "sha256-w/mUUqSGg+pPsBEkLcFUE8GPcB0+3jXIZwOWOKtMAnY=";
+            "0.8.12" = "sha256-HsRrWzwZWzqLl6Vf2Mvqv4umITwGY6pemmfoTdaqzdA=";
+            "0.9.2" = "sha256-9LVtlbVznZKJIwxzJyfCHp4O9GSfU1xcHOoHygTyqxo=";
+            "0.10.0" = "sha256-821Vr6PQ/6MGcvXJTxbfKhko67uqZGDt0c2Uu3NMHQA=";
+            "0.10.2" = "sha256-KfAtdhENmlG6Z64DDAcV2F04RRQoorlj/kLqwbyj0X4=";
+            "0.10.3" = "sha256-5nlMSkM5MqM0lIvkRQKOSgImookL4ScQSf+P8JbvGZ4=";
+            "0.10.4" = "sha256-mFhA/W6j5kTbZcvJ86tEctPJQJy8HTw/eQPY4oKJlRM=";
+            "0.10.5" = "sha256-iCeFZ0+NlEjHL91ORcdhlMvJZxBgVbokcVakmGAZ39o=";
+            "0.10.6" = "sha256-Z6+0cPBqctTutHH3x3y2hTs34rU4yOutP52luFKPxaQ=";
+            "0.11.0" = "sha256-YIavm7/CANa084mCOMPMYrFid6d+tBx+BSFcsYOk6qw=";
+            "0.12.0" = "sha256-eUNUFG+Uoi9fsHM9YNgQCPdwxm2ZLlpjYiiDERf9YCI=";
+            "0.13.0" = "sha256-y90t7QifRvbzy1zXaHVJfqvE0QtMFG3HkX80rhWtiug=";
+            "0.13.1" = "sha256-VSu9mc8VGPW0IfuYr2yN+hcxy78Y28eLYpD0YppQE2M=";
+            "0.13.2" = "sha256-jFVC6MlxV97LwH4mEFPJCkk2adW/37BBtH8zRss+FuI=";
+            "0.14.1" = "sha256-7mOCiEIooEQnL/nbITdAN9ZtJJFGqs3XnCpmkt8eV3Y=";
+            "0.14.2" = "sha256-aDqC+Se1reuVwptX8MKdOn0JrQLTx3n6kiZSrp8lqN4=";
+            "0.15.1" = "sha256-XlYx/bbDL07kIqNNjaHWNDtXpRn1zmRvGPiiDSZ3zE0=";
+            "0.15.2" = "sha256-+JdaoiGl6W3Wf3kyzwPjBmqCGobYeksd8/TwngkAJp4=";
+            "0.16.1" = "sha256-W3T0n+Ardy59PjhuAZbq/2p2nqlJ9kD9yM1NB18Ax1g=";
+            "0.16.2" = "sha256-N7MXoKkEjg794gfTOKg3oTK6QnYCCLiY2WzXPGoNXH0=";
+            "0.17.1" = "sha256-npvJz6PMHWzPkI0LVNeiMsZVxmwR6uzjlhBPMCCrFfw=";
+            "0.18.0" = "sha256-ZyPwu/jkvNlIYyt/akFdOrqt3MtkGpSW1ji4Shot9yM=";
+            "0.18.1" = "sha256-dvvqI7l34GZPjBRgTT/WPZk7Ok9stfBtUR1YvNXlCqw=";
+            "0.19.0" = "sha256-j/gwp4sjekFCcetGBbg3E6ecG42/ExNmZz7XWKgDK2Y=";
+            "0.19.1" = "sha256-vfx0ZbIgH5UvL1JMYeJIToY35w2axiHngBt5FJUih7c=";
+            "0.20.0" = "sha256-BpGH59Up95M7qFwnnSZb36fO+JFNyIQTMAX7zLkuTHM=";
+            "0.20.1" = "sha256-zP6j9FlfeoATZplXz7STwDb0IXYCj8P/D8VcibXWNZk=";
+            "0.21.0" = "sha256-TYO5p/9v/eMTHxAsRdZvYoVB/W1yvtUVPi205F3WlOo=";
+            "0.22.3" = "sha256-2skrDC80g0EKvTEeBI4t4LD7ZXb6jp2Gw+owKFrkZzc=";
           }.${version} or (
             lib.warn "Unknown rpds-py version: '${version}'. Please update getCargoHash." lib.fakeHash
           );
         in
         prev.rpds-py.overridePythonAttrs (old: lib.optionalAttrs (!(old.src.isWheel or false)) {
-          cargoDeps = pkgs.rustPlatform.fetchCargoTarball {
+          cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
             inherit (old) src;
             name = "${old.pname}-${old.version}";
             hash = getCargoHash old.version;
           };
-          buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.isDarwin [
+          buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [
             pkgs.libiconv
           ];
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
@@ -3611,23 +3672,23 @@ lib.composeManyExtensions [
                 "lsp-types-0.95.1" = "sha256-8Oh299exWXVi6A39pALOISNfp8XBya8z+KT/Z7suRxQ=";
               };
             };
-            "0.4.4" = "sha256-K0iSCJNQ71/VfDL4LfqNHTqTfaVT/43zXhR5Kg80KvU=";
-            "0.4.3" = "sha256-/ZjZjcYWdJH9NuKKohNxSYLG3Vdq2RylnCMHHr+5MtY=";
-            "0.4.2" = "sha256-KpB5xHPuk5qb2yDHfe9U95qNMgW0PHX9RJcOOkKREsY=";
-            "0.4.1" = "sha256-H2ULx1UXkRmCyC7fky394Q8z3HZaNbwF7IqAidY6/Ac=";
-            "0.4.0" = "sha256-FRDnTv+3pn/eV/TJ+fdHiWIttcKZ8VDgF3ELjxqZp14=";
-            "0.3.7" = "sha256-T5lYoWV9HdwN22ADi6ce66LM8XEOuqHx/ocTPhnl1Hk=";
-            "0.3.6" = "sha256-OcZRrARGVcPUatDzmWVLHjpTaJbLd0XjAyNXMzNBxP8=";
-            "0.3.5" = "sha256-ckKG2kNxUt/mJq4DBk+E2aee6xx+/S50z2Cxfqni6io=";
-            "0.3.4" = "sha256-trCl2IBPh33vZ14PGLxxItb1S0/6UXnF1GMFNwvlnZA=";
-            "0.3.3" = "sha256-OY7KkI6DjiGlc/bV1/1Lx4AdxuGnJxL+LLj1gnV7Ibs=";
-            "0.3.2" = "sha256-3Z1rr70goiYpHn6knO2KgjXwOMwD3EhY3PwsdGqKNhM=";
-            "0.3.1" = "sha256-DPynb9T4M5Hf3YfTARybJsvpvgQuuLZ+dGSG6v5YJYE=";
-            "0.3.0" = "sha256-tyMw1Io8FpyOWWwkQu8HK1nEmOns/aKm2GtLI8B7NBc=";
-            "0.2.2" = "sha256-LgKiUWd7mWVuZDsnM+1KVS5Trze4Funh2w8cILzsRY8=";
-            "0.2.1" = "sha256-atuZw8TML/CujTsXGLdSoahP1y04qdxjcmiNVLy0fns=";
-            "0.2.0" = "sha256-zlatDyCWZr4iFY0fVCzhQmUGJxKMQvZd6HAt0PFlMwY=";
-            "0.1.15" = "sha256-M6qGG/JniEdNO2Qcw7u52JUJahucgiZcjWOaq50E6Ns=";
+            "0.4.4" = "sha256-6mqCSq5vjS17riF/p+gIfnH4Ksm1cxE+BDaEW+UgeQ0=";
+            "0.4.3" = "sha256-rFv0s1jElGb8ltO+Mp0Ga1qNfkPPWrtANbmrAbDPJbw=";
+            "0.4.2" = "sha256-sCLkHRj5y1+kCAuG6dQOARD9qi+nFpH3vL0TNATj3S8=";
+            "0.4.1" = "sha256-o0AMf2yKlU/OHKB7O4EXIMzlDtEyf9aHhTLobCQy1fQ=";
+            "0.4.0" = "sha256-/Dz7hVYOZWaO8EaaGAH3SXcY3b+Z4qHuDYqhje7Tv04=";
+            "0.3.7" = "sha256-iBvOuMbSEctq6XCt9z9489sWbQeyrX5TQwUplWr35s4=";
+            "0.3.6" = "sha256-InAjK9UUQT4EOXYXHQJZ32lkYzFmEHVuFYmvhedsNUc=";
+            "0.3.5" = "sha256-9vB1J8RrauzO4q56qk1K+ppz5dPKp8j7Ht0WvEoC7Q8=";
+            "0.3.4" = "sha256-1RrC2wpad9zyj82ZHQIqPQUcIrl8KLrfDAwDixb9b1k=";
+            "0.3.3" = "sha256-iH3Bb4PJltrS5o3HO6i4kIzmQsH5pXzOOD67lP+sPgM=";
+            "0.3.2" = "sha256-cT4lfCA1AH472wunEdBqrc5CSgPpcRryxpw8WILNpKs=";
+            "0.3.1" = "sha256-sSx1Kqx0HOK6muy1wf/ALBBOOLxZSanbuEOSjY0jgu8=";
+            "0.3.0" = "sha256-zIOeGi1kqMk8OEB8olpHsIJvmUW4XyOt3mUYG25LrHc=";
+            "0.2.2" = "sha256-nwa1S5YiPYoJ550tvNO6FqMsxEWDhVu14axujMU4DXo=";
+            "0.2.1" = "sha256-M5EniwMeix9WHdEqz63cvaAjJ3C7v4zWrSfBMSRAdgQ=";
+            "0.2.0" = "sha256-xU8SKVERMulKZkySwy4gXai72yx+9wyEUcUhf1RbstE=";
+            "0.1.15" = "sha256-vcm8/9kMLFMcqAqkC6yPFysCSd/V+GleV9wTIXWtOpU=";
           }.${version} or (
             lib.warn "Unknown ruff version: '${version}'. Please update getCargoHash." null
           );
@@ -3651,7 +3712,7 @@ lib.composeManyExtensions [
                       lockFile = "${src.out}/Cargo.lock";
                     } // (if hash == null then { } else hash)
                   ) else
-                pkgs.rustPlatform.fetchCargoTarball {
+                pkgs.rustPlatform.fetchCargoVendor {
                   name = "ruff-${old.version}-cargo-deps";
                   inherit src hash;
                 };
@@ -3659,7 +3720,7 @@ lib.composeManyExtensions [
           lib.optionalAttrs (!(old.src.isWheel or false)) {
             inherit src cargoDeps;
 
-            buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.isDarwin [
+            buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [
               pkgs.libiconv
             ];
             nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
@@ -3680,7 +3741,7 @@ lib.composeManyExtensions [
           enableParallelBuilding = true;
           buildInputs = old.buildInputs or [ ] ++ [ final.numpy.blas ];
           prePatch = (old.prePatch or "") + lib.optionalString
-            (stdenv.isDarwin && (lib.versionAtLeast old.version "1.14.0"))
+            (stdenv.hostPlatform.isDarwin && (lib.versionAtLeast old.version "1.14.0"))
             ''
               substituteInPlace scipy/meson.build \
                 --replace-warn "'xcrun'" "'${pkgs.buildPackages.xcbuild}/bin/xcrun'"
@@ -3751,7 +3812,7 @@ lib.composeManyExtensions [
             gfortran
           ] ++ lib.optionals stdenv.cc.isClang [
             pkgs.llvmPackages.openmp
-          ] ++ lib.optionals stdenv.isLinux [
+          ] ++ lib.optionals stdenv.hostPlatform.isLinux [
             pkgs.glibcLocales
           ];
 
@@ -3802,9 +3863,10 @@ lib.composeManyExtensions [
         old: {
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.geos ];
 
-          GEOS_LIBRARY_PATH = "${pkgs.geos}/lib/libgeos_c${sharedLibExt}";
-
-          GEOS_LIBC = lib.optionalString (!stdenv.isDarwin) "${lib.getLib stdenv.cc.libc}/lib/libc${sharedLibExt}.6";
+          env = (old.env or { }) // {
+            GEOS_LIBRARY_PATH = "${pkgs.geos}/lib/libgeos_c${sharedLibExt}";
+            GEOS_LIBC = lib.optionalString (!stdenv.hostPlatform.isDarwin) "${lib.getLib stdenv.cc.libc}/lib/libc${sharedLibExt}.6";
+          };
 
           # Fix library paths
           postPatch = lib.optionalString (!(old.src.isWheel or false)) (old.postPatch or "" + ''
@@ -3842,6 +3904,15 @@ lib.composeManyExtensions [
         ];
       });
 
+      shortuuid = prev.shortuuid.overridePythonAttrs (old: {
+        # shortuuid <= 1.0.1 compares version strings ("3.11" < "3.5")
+        postPatch = (old.postPatch or "") + ''
+          if [ -f setup.py ]; then
+            substituteInPlace setup.py --replace-quiet 'assert sys.version >= "3.5"' 'assert sys.version_info >= (3, 5)'
+          fi
+        '';
+      });
+
       soundfile =
         let
           patch = ''
@@ -3871,10 +3942,10 @@ lib.composeManyExtensions [
         ];
       });
 
-      suds = prev.suds.overridePythonAttrs (_old: {
+      suds = prev.suds.overridePythonAttrs (old: {
         # Fix naming convention shenanigans.
         # https://github.com/suds-community/suds/blob/a616d96b070ca119a532ff395d4a2a2ba42b257c/setup.py#L648
-        SUDS_PACKAGE = "suds";
+        env = (old.env or { }) // { SUDS_PACKAGE = "suds"; };
       });
 
       systemd-python = prev.systemd-python.overridePythonAttrs (old: {
@@ -3885,7 +3956,7 @@ lib.composeManyExtensions [
       tables = prev.tables.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ] ++ [ final.pywavelets ];
-          HDF5_DIR = lib.getDev pkgs.hdf5;
+          env = (old.env or { }) // { HDF5_DIR = "${lib.getDev pkgs.hdf5}"; };
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkg-config ];
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ pkgs.hdf5 final.numpy final.numexpr ];
         }
@@ -3906,7 +3977,7 @@ lib.composeManyExtensions [
             final.wheel
             final.absl-py
           ];
-          HDF5_DIR = "${pkgs.hdf5}";
+          env = (old.env or { }) // { HDF5_DIR = "${pkgs.hdf5}"; };
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [
             pkgs.hdf5
             final.google-auth-oauthlib
@@ -3924,8 +3995,10 @@ lib.composeManyExtensions [
 
       tensorflow-io-gcs-filesystem = prev.tensorflow-io-gcs-filesystem.overridePythonAttrs (
         old: {
-          buildInputs = old.buildInputs or [ ] ++ [
-            pkgs.libtensorflow
+          # libtensorflow was removed from nixpkgs; the framework library is
+          # provided at runtime by the tensorflow wheel that loads this plugin.
+          autoPatchelfIgnoreMissingDeps = old.autoPatchelfIgnoreMissingDeps or [ ] ++ [
+            "libtensorflow_framework.so.2"
           ];
         }
       );
@@ -3977,7 +4050,7 @@ lib.composeManyExtensions [
         autoPatchelfIgnoreMissingDeps = true;
 
         # (no patchelf on darwin, since no elves there.)
-        preFixup = lib.optionals (!stdenv.isDarwin) ''
+        preFixup = lib.optionals (!stdenv.hostPlatform.isDarwin) ''
           addAutoPatchelfSearchPath "${final.torch}/${final.python.sitePackages}/torch/lib"
         '';
 
@@ -3990,7 +4063,7 @@ lib.composeManyExtensions [
         autoPatchelfIgnoreMissingDeps = true;
 
         # (no patchelf on darwin, since no elves there.)
-        preFixup = lib.optionals (!stdenv.isDarwin) ''
+        preFixup = lib.optionals (!stdenv.hostPlatform.isDarwin) ''
           addAutoPatchelfSearchPath "${final.torch}/${final.python.sitePackages}/torch/lib"
         '';
 
@@ -4065,10 +4138,10 @@ lib.composeManyExtensions [
             "0.24.0".outputHashes = {
               "notify-6.1.1" = "sha256-lT3R5ZQpjx52NVMEKTTQI90EWT16YnbqphqvZmNpw/I=";
             };
-            "0.23.0" = "sha256-m7XFpbujWFmDNSDydY3ec6b+AGgrfo3+TTbRN7te8bY=";
-            "0.22.0" = "sha256-pl5BBOxrxvPvBJTnTqvWNFecoJwfyuAs4xZEgmg+T+w=";
-            "0.21.0" = "sha256-KDm1nGeg4oDcbopedPfzalK2XO1c1ZQUZu6xhfRdQx4=";
-            "0.20.0" = "sha256-ChUs7YJE1ZEIONhUUbVAW/yDYqqUR/k/k10Ce7jw8Xo=";
+            "0.23.0" = "sha256-wIhM9sHjCKp3ezOx06/KwHa3KyEqTOAv6170ujvVKHU=";
+            "0.22.0" = "sha256-EuH6svw8eOEpLJYLx+4RFUTTClqfPN07Vc0cjlWoCXw=";
+            "0.21.0" = "sha256-zoq9LXoToM4NmFRYHapUrUbIxCcS/mj5yZVtmU4/Xv0=";
+            "0.20.0" = "sha256-WdBvbDmQkzoLsoKJDF+szHy4MPOofB9beMbyaJF8Dls=";
           }.${version} or (
             lib.warn "Unknown watchfiles version: '${version}'. Please update getCargoHash." null
           );
@@ -4088,7 +4161,7 @@ lib.composeManyExtensions [
                   ({
                     lockFile = "${src.out}/Cargo.lock";
                   } // (lib.optionalAttrs (lib.isAttrs hash) hash)) else
-                pkgs.rustPlatform.fetchCargoTarball {
+                pkgs.rustPlatform.fetchCargoVendor {
                   name = "watchfiles-${old.version}-cargo-deps";
                   inherit src hash;
                 };
@@ -4104,7 +4177,7 @@ lib.composeManyExtensions [
                 substituteInPlace "Cargo.toml" --replace-warn 'version = "0.0.0"' 'version = "${old.version}"'
               ''
             ];
-            buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.isDarwin [
+            buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [
               pkgs.libiconv
             ];
             nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
@@ -4141,14 +4214,6 @@ lib.composeManyExtensions [
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [
             final.toml
           ];
-        }
-      );
-
-      psutil = prev.psutil.overridePythonAttrs (
-        old: {
-          # Fix for v5.9.8
-          # See https://github.com/conda-forge/psutil-feedstock/pull/71/files/8a53fbac242e9cb6c7fe543fdcab554c6c12aecf#r1460167074
-          NIX_CFLAGS_COMPILE = "-DkIOMainPortDefault=0";
         }
       );
 
@@ -4247,7 +4312,7 @@ lib.composeManyExtensions [
           ]);
         in
         {
-          DOXYGEN = "${pkgs.doxygen}/bin/doxygen";
+          env = (old.env or { }) // { DOXYGEN = "${pkgs.doxygen}/bin/doxygen"; };
 
           nativeBuildInputs = with pkgs; [
             which
@@ -4262,11 +4327,11 @@ lib.composeManyExtensions [
             webkitgtk
             ncurses
             SDL2
-            xorg.libXinerama
-            xorg.libSM
-            xorg.libXxf86vm
-            xorg.libXtst
-            xorg.xorgproto
+            libxinerama
+            libsm
+            libxxf86vm
+            libxtst
+            xorgproto
             gst_all_1.gstreamer
             gst_all_1.gst-plugins-base
             libGLU
@@ -4309,7 +4374,7 @@ lib.composeManyExtensions [
           substituteInPlace "setup.cfg"                                     \
                   --replace-warn "/usr/local/include" "${pkgs.sqlite.dev}/include"   \
                   --replace-warn "/usr/local/lib" "${pkgs.sqlite.out}/lib"
-          ${lib.optionalString (!stdenv.isDarwin) ''export LDSHARED="$CC -pthread -shared"''}
+          ${lib.optionalString (!stdenv.hostPlatform.isDarwin) ''export LDSHARED="$CC -pthread -shared"''}
         '';
       });
 
@@ -4336,12 +4401,6 @@ lib.composeManyExtensions [
           } // lib.optionalAttrs (lib.versionAtLeast old.version "2.0.19" && lib.versionOlder old.version "2.0.20") {
             sourceRoot = ".";
           });
-
-      wcwidth = prev.wcwidth.overridePythonAttrs (old: {
-        propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++
-          lib.optionals final.isPy27 [ (final.backports-functools-lru-cache or final.backports_functools_lru_cache) ]
-        ;
-      });
 
       wtforms = prev.wtforms.overridePythonAttrs (old: {
         buildInputs = old.buildInputs or [ ] ++ [ final.Babel ];
@@ -4426,24 +4485,31 @@ lib.composeManyExtensions [
         propagatedBuildInputs = removePackagesByName (old.propagatedBuildInputs or [ ]) (lib.optionals (final ? vllm-nccl-cu12) [ final.vllm-nccl-cu12 ]);
 
         autoPatchelfIgnoreMissingDeps = true;
-      } // lib.optionalAttrs (!(old.src.isWheel or false)) rec {
-        CUDA_HOME = pkgs.symlinkJoin {
-          name = "vllm-cuda-home";
-          paths = [
-            pkgs.cudaPackages.libcusparse
-            pkgs.cudaPackages.libnvjitlink
-            pkgs.cudaPackages.libcublas
-            pkgs.cudaPackages.libcusolver
-            pkgs.cudaPackages.cuda_nvcc
-            pkgs.cudaPackages.cuda_cccl
-            pkgs.cudaPackages.cuda_cudart
+      } // lib.optionalAttrs (!(old.src.isWheel or false)) (
+        let
+          cudaHome = pkgs.symlinkJoin {
+            name = "vllm-cuda-home";
+            paths = [
+              pkgs.cudaPackages.libcusparse
+              pkgs.cudaPackages.libnvjitlink
+              pkgs.cudaPackages.libcublas
+              pkgs.cudaPackages.libcusolver
+              pkgs.cudaPackages.cuda_nvcc
+              pkgs.cudaPackages.cuda_cccl
+              pkgs.cudaPackages.cuda_cudart
+            ];
+          };
+        in
+        {
+          nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
+            pkgs.which
           ];
-        };
-        nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
-          pkgs.which
-        ];
-        LD_LIBRARY_PATH = "${CUDA_HOME}/lib";
-      });
+          env = (old.env or { }) // {
+            CUDA_HOME = "${cudaHome}";
+            LD_LIBRARY_PATH = "${cudaHome}/lib";
+          };
+        }
+      ));
 
       xformers = prev.xformers.overridePythonAttrs (_attrs: {
         autoPatchelfIgnoreMissingDeps = true;

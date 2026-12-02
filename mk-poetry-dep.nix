@@ -126,8 +126,9 @@ pythonPackages.callPackage
 
       nativeBuildInputs = [
         hooks.poetry2nixFixupHook
+        hooks.poetry2nixPythonRequiresPatchHook
+        hooks.poetry2nixLegacyPkgResourcesHook
       ]
-      ++ lib.optional (!(pythonPackages.isPy27 or false)) hooks.poetry2nixPythonRequiresPatchHook
       ++ lib.optional (isLocked && (getManyLinuxDeps fileInfo.name).str != null) autoPatchelfHook
       ++ lib.optionals (format == "wheel") [
         pythonPackages.wheelUnpackHook
