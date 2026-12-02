@@ -51,6 +51,13 @@ let
     , extraAttrs ? [ ]
     }:
     let
+      # Name of the build system if it applies to this version, else null.
+      buildSystemName =
+        if builtins.isAttrs attr then
+          (if (!(attr ? from) || lib.versionAtLeast drv.version attr.from)
+            && (!(attr ? until) || lib.versionOlder drv.version attr.until)
+          then attr.buildSystem else null)
+        else attr;
       buildSystem =
         if builtins.isAttrs attr then
           let
@@ -97,6 +104,20 @@ let
             '';
             nativeBuildInputs = old.nativeBuildInputs or [ ]
               ++ [ final.poetry-core final.pkgs.yj final.pkgs.jq ]
+              ++ map (a: final.${a}) extraAttrs;
+          }
+        else if buildSystemName == "flit" then
+          {
+            # flit.buildapi is only a re-export of flit_core.buildapi. Full flit
+            # drags requests/charset-normalizer/mypy into the build, which break
+            # when built against a lock's older pins (e.g. typing-extensions).
+            postPatch = (old.postPatch or "") + ''
+              if [ -f pyproject.toml ]; then
+                sed -i 's/"flit\.buildapi"/"flit_core.buildapi"/' pyproject.toml
+              fi
+            '';
+            nativeBuildInputs = old.nativeBuildInputs or [ ]
+              ++ [ final.flit-core ]
               ++ map (a: final.${a}) extraAttrs;
           }
         else
@@ -1774,6 +1795,9 @@ lib.composeManyExtensions [
         {
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ pkgs.mpi ];
           enableParallelBuilding = true;
+          # mpi4py < 4 calls distutils' new_compiler(dry_run=...), which
+          # setuptools >= 81 removed; build with setuptools 80.
+          forceLegacySetuptools = lib.versionOlder prev.mpi4py.version "4.0.0";
           preBuild = ''
             ln -sf ${cfg} mpi.cfg
           '';
@@ -1907,6 +1931,13 @@ lib.composeManyExtensions [
             # numpy.distutils needs distutils.msvccompiler, which setuptools'
             # bundled distutils dropped; use the stdlib copy (Python <= 3.11).
             export SETUPTOOLS_USE_DISTUTILS=stdlib
+          '' + ''
+            # numpy 2.0.x uses std::ptrdiff_t without including <cstddef>;
+            # newer libc++ no longer provides it transitively.
+            f=numpy/_core/src/umath/string_fastsearch.h
+            if [ -f "$f" ] && ! grep -q '<cstddef>' "$f"; then
+              sed -i '0,/^#include/s//#include <cstddef>\n#include/' "$f"
+            fi
           '';
           passthru = old.passthru // {
             inherit blas;
@@ -4036,7 +4067,17 @@ lib.composeManyExtensions [
         }
       );
 
-      torch = prev.torch.overridePythonAttrs (old: {
+      tinydb = prev.tinydb.overridePythonAttrs (old: {
+        # poetry-core renders "^3.10.0 || ^4.0.0" as "(... || ...)" in the
+        # wheel metadata, which isn't valid PEP 508 and newer pip rejects.
+        postPatch = (old.postPatch or "") + ''
+          if [ -f pyproject.toml ]; then
+            substituteInPlace pyproject.toml --replace-quiet '"^3.10.0 || ^4.0.0"' '">=3.10.0,<5.0.0"'
+          fi
+        '';
+      });
+
+      torch =prev.torch.overridePythonAttrs (old: {
         # torch has an auto-magical way to locate the cuda libraries from site-packages.
         autoPatchelfIgnoreMissingDeps = true;
 

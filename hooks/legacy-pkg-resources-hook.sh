@@ -3,8 +3,16 @@
 # When the build environment lacks pkg_resources and the source's top-level
 # build scripts reference it, put a setuptools that still provides it first on
 # PYTHONPATH for the build only. Runtime closures are unaffected.
+# Set `forceLegacySetuptools` to always use it (e.g. for builds that rely on
+# distutils APIs that setuptools >= 81 removed).
 poetry2nix-legacy-pkg-resources-hook() {
     if [ -n "${dontUseLegacyPkgResources-}" ]; then
+        return
+    fi
+
+    if [ -n "${forceLegacySetuptools-}" ]; then
+        echo "Executing poetry2nix-legacy-pkg-resources-hook (forced)"
+        export PYTHONPATH="@setuptoolsPath@${PYTHONPATH:+:$PYTHONPATH}"
         return
     fi
 

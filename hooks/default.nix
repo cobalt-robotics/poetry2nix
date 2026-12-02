@@ -27,7 +27,8 @@ let
               pythonPath = nonOverlayedPython.pkgs.makePythonPath [ nonOverlayedPython ];
               pythonInterpreter = nonOverlayedPython.interpreter;
               inherit pyprojectPatchScript;
-              inherit fields;
+              # Join explicitly: with structured attrs a list substitutes only its first element.
+              fields = lib.concatStringsSep " " fields;
               inherit kind;
             };
           }
