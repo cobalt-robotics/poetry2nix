@@ -1,5 +1,5 @@
-{ poetry2nix, python310 }:
+{ poetry2nix, python311 }:
 poetry2nix.mkPoetryApplication {
   projectDir = ./.;
-  python = python310;
+  python = python311;
 }

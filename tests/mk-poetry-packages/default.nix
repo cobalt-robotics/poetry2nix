@@ -3,9 +3,9 @@
 
   Note: this test assumes that "certifi" lib is going to be a dep of "requests" in the future.
 */
-{ poetry2nix, python3, python39 }:
+{ poetry2nix, python3, python311 }:
 let
-  inherit (builtins) elem map;
+  inherit (builtins) map;
   drvPythonCurrent = poetry2nix.mkPoetryPackages {
     projectDir = ./.;
     python = python3;
@@ -14,7 +14,7 @@ let
   # Test backward compatibility
   drvPythonOldest = poetry2nix.mkPoetryPackages {
     projectDir = ./.;
-    python = python39;
+    python = python311;
   };
 
   packageNamesCurrent = map (package: package.pname) drvPythonCurrent.poetryPackages;

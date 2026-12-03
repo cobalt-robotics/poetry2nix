@@ -1,4 +1,4 @@
-{ pkgs, poetry2nix, python39, fetchFromGitHub }:
+{ pkgs, poetry2nix, python311, fetchFromGitHub }:
 
 let
   rawProjectDir = fetchFromGitHub {
@@ -19,5 +19,5 @@ let
 in
 poetry2nix.mkPoetryApplication {
   inherit projectDir;
-  python = python39;
+  python = python311;
 }

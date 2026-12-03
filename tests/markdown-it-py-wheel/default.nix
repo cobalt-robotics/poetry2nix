@@ -1,6 +1,6 @@
 { poetry2nix, python3, pkgs }:
 let
-  inherit (pkgs.stdenv) isLinux;
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
   env = poetry2nix.mkPoetryEnv {
     python = python3;
     pyproject = ./pyproject.toml;

@@ -1,8 +1,8 @@
-{ poetry2nix, python310, runCommand }:
+{ poetry2nix, python311, runCommand }:
 
 let
   mkEnv = preferWheel: poetry2nix.mkPoetryEnv {
-    python = python310;
+    python = python311;
     pyproject = ./pyproject.toml;
     poetrylock = ./poetry.lock;
     overrides = poetry2nix.overrides.withDefaults (

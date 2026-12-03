@@ -1,7 +1,7 @@
-{ lib, poetry2nix, python310, runCommand, gnugrep }:
+{ lib, poetry2nix, python311, runCommand, gnugrep }:
 let
   app = poetry2nix.mkPoetryApplication {
-    python = python310;
+    python = python311;
     pyproject = ./pyproject.toml;
     poetrylock = ./poetry.lock;
     src = lib.cleanSource ./.;

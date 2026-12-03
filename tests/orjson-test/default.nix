@@ -1,7 +1,7 @@
 { pkgs
 , lib
 , poetry2nix
-, python310
+, python311
 ,
 }:
 let
@@ -35,7 +35,7 @@ pkgs.linkFarm "orjson-test" (builtins.map
     path =
       let
         env = poetry2nix.mkPoetryEnv {
-          python = python310;
+          python = python311;
           pyproject = ./pyproject.toml;
           poetrylock = ./. + "/poetry_${dep}_${version}.lock";
           preferWheels = false;

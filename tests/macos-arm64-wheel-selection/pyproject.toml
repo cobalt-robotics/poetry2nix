@@ -1,0 +1,13 @@
+[tool.poetry]
+name = "macos-arm64-wheel-selection"
+version = "0.1.0"
+description = "Test macOS ARM64 wheel selection"
+authors = ["Test Author <test@example.com>"]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+maturin = "0.14.14"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"

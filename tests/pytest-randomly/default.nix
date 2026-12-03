@@ -1,7 +1,7 @@
-{ poetry2nix, python39, runCommand }:
+{ poetry2nix, python311, runCommand }:
 let
   env = poetry2nix.mkPoetryEnv {
-    python = python39;
+    python = python311;
     pyproject = ./pyproject.toml;
     poetrylock = ./poetry.lock;
   };

@@ -1,7 +1,7 @@
-{ runCommand, lib, poetry2nix, python39 }:
+{ runCommand, lib, poetry2nix, python311 }:
 let
   pkg = poetry2nix.mkPoetryApplication {
-    python = python39;
+    python = python311;
     pyproject = ./pyproject.toml;
     poetrylock = ./poetry.lock;
     src = lib.cleanSource ./.;

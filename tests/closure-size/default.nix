@@ -1,4 +1,4 @@
-{ lib, poetry2nix, poetry, postgresql }:
+{ lib, poetry2nix, poetry, postgresql, stdenv }:
 poetry2nix.mkPoetryApplication {
   pyproject = ./pyproject.toml;
   poetrylock = ./poetry.lock;
@@ -10,7 +10,11 @@ poetry2nix.mkPoetryApplication {
   # Make sure these packages are missing from runtime closure
   disallowedRequisites = [
     poetry
-    postgresql.stdenv.cc.cc
     postgresql.out
+  ]
+  # On darwin, nixpkgs' python interpreter itself references clang
+  # (via libpython's build config), so the compiler can't be excluded there.
+  ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [
+    postgresql.stdenv.cc.cc
   ];
 }

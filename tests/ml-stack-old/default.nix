@@ -1,7 +1,7 @@
-{ poetry2nix, python310, runCommand, writeText }:
+{ poetry2nix, python311, runCommand, writeText }:
 let
   env = poetry2nix.mkPoetryEnv {
-    python = python310;
+    python = python311;
     pyproject = ./pyproject.toml;
     poetrylock = ./poetry.lock;
     preferWheels = true;

@@ -1,7 +1,7 @@
-{ pkgs, poetry2nix, python310 }:
+{ pkgs, poetry2nix, python311 }:
 
 poetry2nix.mkPoetryApplication {
-  python = python310;
+  python = python311;
   projectDir = ./.;
   pythonImportsCheck = [ "gobject_introspection_test" ];
 
