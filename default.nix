@@ -179,18 +179,26 @@ lib.makeScope pkgs.newScope (self: {
       # Filter packages by their PEP508 markers & pyproject interpreter version
       partitions =
         let
+          # Lock format 2.1 (Poetry 2) uses `markers`, either a string or a
+          # table of dependency group -> marker; older locks use `marker`.
           supportsPythonVersion = pkgMeta:
-            if pkgMeta ? marker then
-              (
-                let
-                  marker = pyproject-nix.lib.pep508.parseMarkers pkgMeta.marker;
-                in
-                pyproject-nix.lib.pep508.evalMarkers pep508Env marker
-              ) else true && poetryLib.checkPythonVersions pyVersion pkgMeta.python-versions;
+            let
+              rawMarkers = pkgMeta.markers or pkgMeta.marker or null;
+              markers =
+                if rawMarkers == null then [ ]
+                else if builtins.isAttrs rawMarkers then lib.attrValues rawMarkers
+                else [ rawMarkers ];
+              evalMarker = m: pyproject-nix.lib.pep508.evalMarkers pep508Env (pyproject-nix.lib.pep508.parseMarkers m);
+            in
+            if markers != [ ] then lib.any evalMarker markers
+            else poetryLib.checkPythonVersions pyVersion pkgMeta.python-versions;
         in
         lib.partition supportsPythonVersion poetryLock.package;
       compatible = partitions.right;
-      incompatible = partitions.wrong;
+      # A package can have several lock entries with different markers; only
+      # treat it as incompatible if none of its entries is compatible.
+      compatibleNames = lib.genAttrs (map (p: normalizePackageName p.name) compatible) (_: true);
+      incompatible = lib.filter (p: !(compatibleNames ? ${normalizePackageName p.name})) partitions.wrong;
 
       # Create an overridden version of pythonPackages
       #
