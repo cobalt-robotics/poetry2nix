@@ -26,9 +26,7 @@
       systems,
     }:
     let
-      # nixpkgs 26.11 dropped x86_64-darwin.
-      supportedSystems = nixpkgs.lib.filter (s: s != "x86_64-darwin") (import systems);
-      eachSystem = f: nixpkgs.lib.genAttrs supportedSystems (system: f nixpkgs.legacyPackages.${system});
+      eachSystem = f: nixpkgs.lib.genAttrs (import systems) (system: f nixpkgs.legacyPackages.${system});
       treefmtEval = eachSystem (pkgs: treefmt-nix.lib.evalModule pkgs ./dev/treefmt.nix);
     in
     {
@@ -89,7 +87,7 @@
         default = self.templates.app;
       };
     }
-    // (flake-utils.lib.eachSystem supportedSystems (
+    // (flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = import nixpkgs {
