@@ -1,4 +1,4 @@
-{ poetry2nix, python3, pkgs }:
+{ poetry2nix, python3 }:
 let
   env = poetry2nix.mkPoetryEnv {
     python = python3;

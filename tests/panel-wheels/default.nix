@@ -1,4 +1,4 @@
-{ lib, poetry2nix, python311, pkgs, runCommand }:
+{ lib, poetry2nix, python311, runCommand }:
 let
   wheelImports = {
     bokeh = "bokeh";

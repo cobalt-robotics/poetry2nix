@@ -1,4 +1,4 @@
-{ poetry2nix, pkgsCross }:
+{ pkgsCross }:
 
 let
   pkgs = pkgsCross.aarch64-multiplatform;

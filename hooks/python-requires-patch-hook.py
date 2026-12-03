@@ -3,7 +3,6 @@ import ast
 import sys
 import io
 
-
 # Python2 compat
 if sys.version_info[0] < 3:
     FileNotFoundError = IOError

@@ -9,7 +9,6 @@ import sys
 import ast
 import os
 
-
 with open(sys.argv[1]) as f:
     mod = ast.parse(f.read(), "geos.py")
 
@@ -20,14 +19,11 @@ class LibTransformer(ast.NodeTransformer):
     def visit_If(self, node):
         if ast.unparse(node).startswith("if sys.platform.startswith('linux')"):
             return ast.parse(
-                dedent(
-                    """
+                dedent("""
             free = CDLL(%s).free
             free.argtypes = [c_void_p]
             free.restype = None
-            """
-                )
-                % (lambda x: "'" + x + "'" if x else None)(os.environ.get("GEOS_LIBC"))
+            """) % (lambda x: "'" + x + "'" if x else None)(os.environ.get("GEOS_LIBC"))
             )
         return node
 

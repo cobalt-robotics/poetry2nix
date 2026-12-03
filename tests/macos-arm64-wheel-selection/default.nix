@@ -1,4 +1,4 @@
-{ poetry2nix, python3, runCommand, lib, stdenv }:
+{ poetry2nix, python3, runCommand, stdenv }:
 let
   py = poetry2nix.mkPoetryPackages {
     python = python3;

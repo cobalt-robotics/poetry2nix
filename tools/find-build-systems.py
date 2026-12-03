@@ -15,7 +15,6 @@ import tempfile
 import json
 import sys
 
-
 # While we (im)patiently await a fix for https://github.com/python-poetry/poetry/pull/2794
 # and require overrides to fix the issue we can at least regain a little bit of automation by inheriting these from nixpkgs
 #
@@ -55,9 +54,7 @@ def find_known_systems() -> Dict[str, str]:
       acc: attr: acc // {
         ${attr} = py.${attr}.drvPath;
       }
-    ) { } attrs""" % " ".join(
-        f'"{s}"' for s in BUILD_SYSTEMS
-    )
+    ) { } attrs""" % " ".join(f'"{s}"' for s in BUILD_SYSTEMS)
 
     p = subprocess.run(
         ["nix-instantiate", "--eval", "--expr", f"builtins.toJSON ({expr})"],
@@ -70,8 +67,7 @@ def yield_drvs():
     """Yield all drvs from the python3 set"""
 
     with tempfile.NamedTemporaryFile(mode="w") as f:
-        f.write(
-            """
+        f.write("""
           let
             pkgs = import <nixpkgs> { };
             pythonPackages = pkgs.python3.pkgs;
@@ -80,8 +76,7 @@ def yield_drvs():
             "pythonPackages"
             "__splicedPackages"
           ]
-        """
-        )
+        """)
         f.flush()
 
         p = subprocess.Popen(
