@@ -37,10 +37,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v30
-      - uses: cachix/cachix-action@v15
-        with:
-          name: poetry2nix
-          authToken: ${{ secrets.POETRY2NIX_CACHIX_AUTH_TOKEN }}
       - run: nix build -L ".#${{ matrix.attr }}" --keep-going
 
   nix-build-shell:
@@ -54,10 +50,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v30
-      - uses: cachix/cachix-action@v15
-        with:
-          name: poetry2nix
-          authToken: ${{ secrets.POETRY2NIX_CACHIX_AUTH_TOKEN }}
       - name: compute system from nixpkgs
         run: |
           echo "NIXPKGS_SYSTEM=$(nix eval --raw 'nixpkgs#system')" >> "$GITHUB_ENV"
@@ -76,10 +68,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v30
-      - uses: cachix/cachix-action@v15
-        with:
-          name: poetry2nix
-          authToken: ${{ secrets.POETRY2NIX_CACHIX_AUTH_TOKEN }}
       - run: nix flake show --all-systems
 
   test-template:
@@ -93,10 +81,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v30
-      - uses: cachix/cachix-action@v15
-        with:
-          name: poetry2nix
-          authToken: ${{ secrets.POETRY2NIX_CACHIX_AUTH_TOKEN }}
 
       - name: create flake template test directory
         run: echo "TESTDIR=$(mktemp -d)" >> "$GITHUB_ENV"
