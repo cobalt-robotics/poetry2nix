@@ -1075,10 +1075,15 @@ lib.composeManyExtensions [
       gnureadline = prev.gnureadline.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ] ++ [ pkgs.ncurses ];
+          # The bundled readline uses pre-C23 `void (*)()` signal handler
+          # declarations; GCC >= 15 defaults to C23, where `()` means no args.
+          env = (old.env or { }) // {
+            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -std=gnu17";
+          };
         }
       );
 
-      google-re2 = prev.google-re2.overridePythonAttrs (
+      google-re2 =prev.google-re2.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ] ++ [ pkgs.abseil-cpp final.pybind11 pkgs.re2 ];
         }
