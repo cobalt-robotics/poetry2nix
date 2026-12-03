@@ -98,7 +98,9 @@ lib.fix (self: {
   parseABITag =
     tag:
     let
-      m = match "([a-z]+)([0-9]*)_?([a-z0-9]*)" tag;
+      # Compressed tag sets ("abi3.abi3t") use the first tag; extra
+      # underscores occur in e.g. "graalpy250_312_native".
+      m = match "([a-z]+)([0-9]*)_?([a-z0-9_]*)" (head (filter isString (split "\\." tag)));
     in
     assert m != null;
     {
