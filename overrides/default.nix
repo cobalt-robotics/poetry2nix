@@ -2336,6 +2336,12 @@ lib.composeManyExtensions [
             ++ lib.optionals final.isPyPy [ tk libx11 ];
           preConfigure = lib.optionalString (!(old.src.isWheel or false)) preConfigure;
 
+          # Pillow < 8.4's raqm.h typedefs `bool`, which C23 (GCC >= 15's
+          # default) makes a keyword.
+          env = (old.env or { }) // lib.optionalAttrs (lib.versionOlder old.version "8.4.0") {
+            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -std=gnu17";
+          };
+
           # https://github.com/nix-community/poetry2nix/issues/1139
           patches = (old.patches or [ ]) ++ pkgs.lib.optionals (!(old.src.isWheel or false) && old.version == "9.5.0") [
             (pkgs.fetchpatch {
