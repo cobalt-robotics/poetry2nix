@@ -472,6 +472,17 @@ lib.composeManyExtensions [
         autoPatchelfIgnoreMissingDeps = true;
       });
 
+      caio = prev.caio.overridePythonAttrs (old: {
+        # Older caio assigns a pointer to the integer iocb.aio_data, which
+        # GCC >= 14 rejects (-Wint-conversion is an error by default).
+        postPatch = (old.postPatch or "") + ''
+          if [ -f caio/linux_aio.c ]; then
+            substituteInPlace caio/linux_aio.c \
+              --replace-quiet 'self->iocb.aio_data = self;' 'self->iocb.aio_data = (__u64)(uintptr_t) self;'
+          fi
+        '';
+      });
+
       cairocffi = prev.cairocffi.overridePythonAttrs (
         old: {
           buildInputs = old.buildInputs or [ ] ++ [ final.pytest-runner ];
