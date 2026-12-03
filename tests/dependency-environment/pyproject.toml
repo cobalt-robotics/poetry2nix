@@ -5,6 +5,7 @@ description = "poetry2nix test"
 authors = ["Your Name <you@example.com>"]
 
 [tool.poetry.dependencies]
+python = "^3.11"
 gunicorn = "*"
 
 [build-system]
