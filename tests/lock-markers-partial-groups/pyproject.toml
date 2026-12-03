@@ -1,0 +1,17 @@
+[tool.poetry]
+name = "lock-markers-partial-groups"
+version = "0.1.0"
+description = "A package locked for several groups, with a marker for only some of them"
+authors = ["Your Name <you@example.com>"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+faker = "37.3.0"
+
+[tool.poetry.group.dev.dependencies]
+tzdata = { version = "*", markers = "sys_platform == 'win32'" }
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

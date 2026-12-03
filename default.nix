@@ -184,13 +184,18 @@ lib.makeScope pkgs.newScope (self: {
           supportsPythonVersion = pkgMeta:
             let
               rawMarkers = pkgMeta.markers or pkgMeta.marker or null;
+              # Poetry omits groups whose marker is "any" from a group -> marker
+              # table, so a group with no entry is unconditional.
+              hasUnmarkedGroup = builtins.isAttrs rawMarkers
+                && lib.any (g: !(rawMarkers ? ${g})) (pkgMeta.groups or [ ]);
               markers =
                 if rawMarkers == null then [ ]
                 else if builtins.isAttrs rawMarkers then lib.attrValues rawMarkers
                 else [ rawMarkers ];
               evalMarker = m: pyproject-nix.lib.pep508.evalMarkers pep508Env (pyproject-nix.lib.pep508.parseMarkers m);
             in
-            if markers != [ ] then lib.any evalMarker markers
+            if hasUnmarkedGroup then poetryLib.checkPythonVersions pyVersion pkgMeta.python-versions
+            else if markers != [ ] then lib.any evalMarker markers
             else poetryLib.checkPythonVersions pyVersion pkgMeta.python-versions;
         in
         lib.partition supportsPythonVersion poetryLock.package;

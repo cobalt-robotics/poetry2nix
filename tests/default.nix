@@ -248,6 +248,7 @@ in
   rasterio = callTest ./rasterio { };
   common-pkgs-1 = callTest ./common-pkgs-1 { };
   common-pkgs-2 = callTest ./common-pkgs-2 { };
+  lock-markers-partial-groups = callTest ./lock-markers-partial-groups { };
   pytest-randomly = callTest ./pytest-randomly { };
   fetched-projectdir = callTest ./fetched-projectdir { };
   cmdstanpy = callTest ./cmdstanpy { };
