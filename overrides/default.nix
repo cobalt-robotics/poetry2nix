@@ -1834,10 +1834,15 @@ lib.composeManyExtensions [
           # is64bit: unfortunately the build would exhaust all possible memory on i686-linux.
           MYPY_USE_MYPYC = stdenv.buildPlatform.is64bit;
 
-          envAttrs =
-            if old ? env
-            then { env = old.env // { MYPY_USE_MYPYC = if MYPY_USE_MYPYC then "1" else "0"; }; }
-            else { env.MYPY_USE_MYPYC = if MYPY_USE_MYPYC then "1" else "0"; };
+          envAttrs = {
+            env = (old.env or { }) // {
+              MYPY_USE_MYPYC = if MYPY_USE_MYPYC then "1" else "0";
+              # mypyc's bundled pythoncapi_compat.h defines _Py_NULL as nullptr
+              # under C23 (GCC >= 15's default), clashing with CPython's NULL
+              # definition; mypyc builds with -Werror.
+              NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -std=gnu17";
+            };
+          };
         in
         {
           buildInputs = old.buildInputs or [ ] ++ [
