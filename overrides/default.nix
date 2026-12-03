@@ -3216,6 +3216,15 @@ lib.composeManyExtensions [
 
       pythran = prev.pythran.overridePythonAttrs (old: {
         buildInputs = old.buildInputs or [ ] ++ [ final.pytest-runner ];
+        # pythran pins setuptools<60 at build time on Python < 3.12, which
+        # nixpkgs (default Python 3.14) never hits; drop the upper bound
+        # (build-system requires here, runtime requirements via pythonRelaxDeps).
+        pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "setuptools" ];
+        postPatch = (old.postPatch or "") + ''
+          if [ -f pyproject.toml ]; then
+            sed -i "s/\"setuptools<60; python_version<'3.12'\"/\"setuptools; python_version<'3.12'\"/" pyproject.toml
+          fi
+        '';
       });
 
       ffmpeg-python = prev.ffmpeg-python.overridePythonAttrs (
@@ -3276,6 +3285,13 @@ lib.composeManyExtensions [
           #
           # what a heaping mess
           dontUseCmakeConfigure = lib.versionAtLeast old.version "26.0.0";
+          # pyzmq 26.0.x sets cmake.targets, which scikit-build-core >= 0.10
+          # rejects in favour of build.targets (renamed upstream in 26.1).
+          postPatch = (old.postPatch or "") + ''
+            if [ -f pyproject.toml ]; then
+              sed -i 's/^cmake\.targets = /build.targets = /' pyproject.toml
+            fi
+          '';
         }
       );
 
@@ -3751,7 +3767,11 @@ lib.composeManyExtensions [
           lib.optionalAttrs (!(old.src.isWheel or false)) {
             inherit src cargoDeps;
 
-            buildInputs = old.buildInputs or [ ] ++ lib.optionals stdenv.hostPlatform.isDarwin [
+            # cargoSetupHook (26.11+) points tikv-jemalloc-sys at a nonexistent
+            # "use system library" path unless JEMALLOC_OVERRIDE is set;
+            # rust-jemalloc-sys's setup hook sets it (as nixpkgs' ruff does).
+            buildInputs = old.buildInputs or [ ] ++ [ pkgs.rust-jemalloc-sys ]
+              ++ lib.optionals stdenv.hostPlatform.isDarwin [
               pkgs.libiconv
             ];
             nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [
@@ -3767,6 +3787,10 @@ lib.composeManyExtensions [
             lib.optionals (lib.versionAtLeast prev.scipy.version "1.7.0") [ final.pythran ] ++
             lib.optionals (lib.versionAtLeast prev.scipy.version "1.9.0") [ final.meson-python pkg-config ];
           dontUseMesonConfigure = true;
+          # Older scipy defaults to C++14, but the (unpinned, see postPatch)
+          # pythran from nixpkgs ships headers that need C++17.
+          mesonFlags = (old.mesonFlags or [ ])
+            ++ lib.optionals (lib.versionAtLeast prev.scipy.version "1.9.0") [ "-Dcpp_std=c++17" ];
           propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ final.pybind11 ];
           setupPyBuildFlags = [ "--fcompiler='gnu95'" ];
           enableParallelBuilding = true;
@@ -3792,6 +3816,12 @@ lib.composeManyExtensions [
               --replace-warn 'pythran>=0.9.12,<0.13.0' 'pythran' \
               --replace-warn 'setuptools<=51.0.0' 'setuptools'
             sed -i pyproject.toml -e 's/numpy==[0-9]\+\.[0-9]\+\.[0-9]\+;/numpy;/g'
+            # Typo in older scipy's uarray header (seen in 1.11.4, 1.14.0) that newer clang rejects
+            # ("reference to non-static member function must be called").
+            f=scipy/_lib/_uarray/small_dynamic_array.h
+            if [ -f "$f" ]; then
+              substituteInPlace "$f" --replace-quiet 'size_ = copy.size;' 'size_ = copy.size_;'
+            fi
           '';
         }
       );
