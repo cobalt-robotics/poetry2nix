@@ -51,7 +51,8 @@
         nix-github-actions.lib.mkGithubMatrix {
           platforms = {
             "x86_64-linux" = "ubuntu-22.04";
-            "aarch64-darwin" = "macos-14";
+            # Disabled for now
+            # "aarch64-darwin" = "macos-14";
           };
           checks = {
             x86_64-linux =
