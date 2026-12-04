@@ -1626,10 +1626,15 @@ lib.composeManyExtensions [
             ++ lib.optionals stdenv.hostPlatform.isDarwin [ xcodebuild ]);
           buildInputs = old.buildInputs or [ ]
             ++ lib.optionals isSrc [ pkgs.libxml2 pkgs.libxslt pkgs.zlib ];
+          # lxml < 6 predates libxml2 2.14's const-qualified dict pointers;
+          # GCC >= 14 makes the resulting -Wincompatible-pointer-types an error.
+          env = (old.env or { }) // lib.optionalAttrs (isSrc && lib.versionOlder old.version "6.0.0") {
+            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
+          };
         }
       );
 
-      m2crypto = prev.m2crypto.overridePythonAttrs (
+      m2crypto =prev.m2crypto.overridePythonAttrs (
         old: {
           nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ swig ];
           buildInputs = old.buildInputs or [ ] ++ [ pkgs.openssl ];
