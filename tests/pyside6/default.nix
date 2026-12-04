@@ -8,6 +8,8 @@ let
     pythonImportsCheck = [
       "test_pyside6"
     ];
+    # The test runs the script directly, so no Qt wrapper is needed.
+    dontWrapQtApps = true;
   };
 in
 (runCommand "test-pyside6"
