@@ -9859,6 +9859,9 @@
   "ipython-genutils": [
     "setuptools"
   ],
+  "ipython-pygments-lexers": [
+    "flit-core"
+  ],
   "ipython-sql": [
     "setuptools"
   ],
@@ -10532,7 +10535,18 @@
     "setuptools"
   ],
   "jupyterlab-widgets": [
-    "setuptools"
+    {
+      "buildSystem": "setuptools",
+      "until": "3.0.15"
+    },
+    {
+      "buildSystem": "hatch-jupyter-builder",
+      "from": "3.0.15"
+    },
+    {
+      "buildSystem": "hatchling",
+      "from": "3.0.15"
+    }
   ],
   "jupytext": [
     "hatchling",
