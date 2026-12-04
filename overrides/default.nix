@@ -3064,6 +3064,9 @@ lib.composeManyExtensions [
 
       pyside6-essentials = prev.pyside6-essentials.overridePythonAttrs (old: lib.optionalAttrs stdenv.hostPlatform.isLinux {
         autoPatchelfIgnoreMissingDeps = [ "libmysqlclient.so.21" "libmimerapi.so" "libQt6EglFsKmsGbmSupport.so*" ];
+        # Libraries, not Qt applications; the propagated Qt modules' setup hook
+        # otherwise fails the build asking for a wrapping choice.
+        dontWrapQtApps = true;
         preFixup = ''
           addAutoPatchelfSearchPath ${final.shiboken6}/${final.python.sitePackages}/shiboken6
         '';
@@ -3098,6 +3101,7 @@ lib.composeManyExtensions [
       });
 
       pyside6-addons = prev.pyside6-addons.overridePythonAttrs (_old: lib.optionalAttrs stdenv.hostPlatform.isLinux {
+        dontWrapQtApps = true;
         autoPatchelfIgnoreMissingDeps = [
           "libmysqlclient.so.21"
           "libmimerapi.so"
@@ -3119,6 +3123,7 @@ lib.composeManyExtensions [
         '';
       });
       pyside6 = prev.pyside6.overridePythonAttrs (_old: {
+        dontWrapQtApps = true;
         # The PySide6/__init__.py script tries to find the Qt libraries
         # relative to its own path in the installed site-packages directory.
         # This then fails to find the paths from pyside6-essentials and
