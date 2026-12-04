@@ -2069,6 +2069,11 @@ lib.composeManyExtensions [
 
         # TODO(Sem Mulder): Add overridable flags for CUDA/PyTorch/Tensorflow support.
         autoPatchelfIgnoreMissingDeps = true;
+
+        # open3d's wheel metadata requires more than its PyPI metadata (which
+        # Poetry locks) declares (https://github.com/isl-org/Open3D/issues/2991),
+        # so the lock's dependency set never satisfies the wheel's.
+        dontCheckRuntimeDeps = true;
       });
 
       openbabel-wheel = prev.openbabel-wheel.override { preferWheel = true; };
