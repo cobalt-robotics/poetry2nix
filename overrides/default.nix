@@ -538,6 +538,25 @@ lib.composeManyExtensions [
         propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ final.setuptools ];
       });
 
+      # nixpkgs' charset-normalizer (pulled in via nixpkgs' requests when it
+      # isn't locked) still lists mypy and ast-serialize as build-system for
+      # mypyc, but charset-normalizer >= 3.5 ignores CHARSET_NORMALIZER_USE_MYPYC
+      # (its speedups moved to Cython), so the result is pure Python either way.
+      # Building that unused mypy against a lock's old pins is slow and breaks
+      # (e.g. typing-extensions too old), so drop it. No change to the output.
+      charset-normalizer =
+        let
+          drv = prev.charset-normalizer or null;
+          notMypy = p: !(lib.elem (p.pname or "") [ "mypy" "ast-serialize" ]);
+        in
+        if drv == null then null
+        else
+          drv.overridePythonAttrs (old: {
+            env = (old.env or { }) // { CHARSET_NORMALIZER_USE_MYPYC = ""; };
+            build-system = lib.filter notMypy (old.build-system or [ ]);
+            nativeBuildInputs = lib.filter notMypy (old.nativeBuildInputs or [ ]);
+          });
+
       constructs = prev.constructs.overridePythonAttrs (
         old: lib.optionalAttrs (!(old.src.isWheel or false)) {
           postPatch = ''
