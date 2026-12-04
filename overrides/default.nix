@@ -4237,9 +4237,11 @@ lib.composeManyExtensions [
           final.setuptools
         ];
         pipInstallFlags = [ "--no-deps" ];
-        # torch is deliberately left out to break the cycle, but triton's
-        # metadata still requires it.
-        dontCheckRuntimeDeps = true;
+        # torch is deliberately left out to break the cycle; drop it from the
+        # wheel metadata too, so pythonRuntimeDepsCheck still checks the rest.
+        pythonRemoveDeps =
+          let removeDeps = old.pythonRemoveDeps or [ ]; in
+          if builtins.isList removeDeps then removeDeps ++ [ "torch" ] else removeDeps;
       });
 
       typed_ast = prev.typed-ast.overridePythonAttrs (old: {
