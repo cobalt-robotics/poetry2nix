@@ -126,6 +126,15 @@ let
               old.nativeBuildInputs or [ ]
               ++ lib.optionals (!(builtins.isNull buildSystem)) [ buildSystem ]
               ++ map (a: final.${a}) extraAttrs;
+          } // lib.optionalAttrs (buildSystemName == "cython_0") {
+            # Cython 0.29's generated C passes subclass structs to base-class
+            # cdef methods without a cast. GCC >= 14 makes the resulting
+            # -Wincompatible-pointer-types an error (clang only warns); these old
+            # releases predate that, so restore the warning. (g++ and clang accept
+            # this C-only flag silently for C++.)
+            env = (old.env or { }) // {
+              NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
+            };
           }
       );
 
@@ -3999,11 +4008,6 @@ lib.composeManyExtensions [
           env = (old.env or { }) // {
             GEOS_LIBRARY_PATH = "${pkgs.geos}/lib/libgeos_c${sharedLibExt}";
             GEOS_LIBC = lib.optionalString (!stdenv.hostPlatform.isDarwin) "${lib.getLib stdenv.cc.libc}/lib/libc${sharedLibExt}.6";
-          } // lib.optionalAttrs (lib.versionOlder old.version "2.1.0") {
-            # shapely < 2.1 passes `GEOSGeometry **` to GEOSPolygonize_r, which
-            # takes `const GEOSGeometry *const *`; GCC >= 14 makes the resulting
-            # -Wincompatible-pointer-types an error (clang only warns).
-            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
           };
 
           # Fix library paths
