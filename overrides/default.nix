@@ -2060,34 +2060,28 @@ lib.composeManyExtensions [
       );
 
       open3d = prev.open3d.overridePythonAttrs (old: {
-        propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [
-          final.ipywidgets
-        ];
         buildInputs = old.buildInputs or [ ] ++ [
           pkgs.libusb1
-          pkgs.libxfixes
-          pkgs.libxxf86vm
         ] ++ lib.optionals stdenv.hostPlatform.isLinux [
+          pkgs.libGL
+          pkgs.libx11
+          pkgs.libidn2
           pkgs.udev
-        ] ++ lib.optionals (lib.versionAtLeast prev.open3d.version "0.16.0" && !pkgs.mesa.meta.broken) [
-          pkgs.mesa
+          pkgs.gfortran.cc.lib
         ];
 
-        # Patch the dylib in the binary distribution to point to the nix build of libomp
-        preFixup = lib.optionalString (stdenv.hostPlatform.isDarwin && lib.versionAtLeast prev.open3d.version "0.16.0") ''
-          install_name_tool -change \
-            /opt/homebrew/opt/libomp/lib/libomp.dylib \
-            ${pkgs.llvmPackages.openmp}/lib/libomp.dylib \
-            $out/lib/python*/site-packages/open3d/cpu/pybind.cpython-*-darwin.so
+        # The macOS wheel links libusb from Homebrew; point it at nixpkgs.
+        preFixup = lib.optionalString stdenv.hostPlatform.isDarwin ''
+          for f in $out/${final.python.sitePackages}/open3d/libOpen3D.*.dylib; do
+            install_name_tool -change \
+              /opt/homebrew/opt/libusb/lib/libusb-1.0.0.dylib \
+              ${pkgs.libusb1}/lib/libusb-1.0.0.dylib \
+              "$f"
+          done
         '';
 
         # TODO(Sem Mulder): Add overridable flags for CUDA/PyTorch/Tensorflow support.
         autoPatchelfIgnoreMissingDeps = true;
-
-        # open3d's wheel metadata requires more than its PyPI metadata (which
-        # Poetry locks) declares (https://github.com/isl-org/Open3D/issues/2991),
-        # so the lock's dependency set never satisfies the wheel's.
-        dontCheckRuntimeDeps = true;
       });
 
       openbabel-wheel = prev.openbabel-wheel.override { preferWheel = true; };
