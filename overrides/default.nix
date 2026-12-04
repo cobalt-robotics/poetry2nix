@@ -1407,6 +1407,11 @@ lib.composeManyExtensions [
       jq = prev.jq.overridePythonAttrs (old: {
         buildInputs = old.buildInputs or [ ] ++ [ pkgs.jq ];
         propagatedBuildInputs = old.propagatedBuildInputs or [ ] ++ [ final.certifi final.requests ];
+        # The bundled oniguruma uses pre-C23 `int (*)()` prototypes; GCC >= 15
+        # defaults to C23, where `()` means no args.
+        env = (old.env or { }) // {
+          NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -std=gnu17";
+        };
         patches = lib.optionals (lib.versionOlder old.version "1.2.3") [
           (pkgs.fetchpatch {
             url = "https://raw.githubusercontent.com/NixOS/nixpkgs/088da8735f6620b60d724aa7db742607ea216087/pkgs/development/python-modules/jq/jq-py-setup.patch";
