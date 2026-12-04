@@ -4645,6 +4645,10 @@ lib.composeManyExtensions [
         #
         # See https://github.com/vllm-project/vllm/issues/4224
         propagatedBuildInputs = removePackagesByName (old.propagatedBuildInputs or [ ]) (lib.optionals (final ? vllm-nccl-cu12) [ final.vllm-nccl-cu12 ]);
+        # Also drop it from the wheel metadata so the runtime deps check passes.
+        pythonRemoveDeps =
+          let removeDeps = old.pythonRemoveDeps or [ ]; in
+          if builtins.isList removeDeps then removeDeps ++ [ "vllm-nccl-cu12" ] else removeDeps;
 
         autoPatchelfIgnoreMissingDeps = true;
       } // lib.optionalAttrs (!(old.src.isWheel or false)) (
