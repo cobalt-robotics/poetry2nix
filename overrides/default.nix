@@ -3999,6 +3999,11 @@ lib.composeManyExtensions [
           env = (old.env or { }) // {
             GEOS_LIBRARY_PATH = "${pkgs.geos}/lib/libgeos_c${sharedLibExt}";
             GEOS_LIBC = lib.optionalString (!stdenv.hostPlatform.isDarwin) "${lib.getLib stdenv.cc.libc}/lib/libc${sharedLibExt}.6";
+          } // lib.optionalAttrs (lib.versionOlder old.version "2.1.0") {
+            # shapely < 2.1 passes `GEOSGeometry **` to GEOSPolygonize_r, which
+            # takes `const GEOSGeometry *const *`; GCC >= 14 makes the resulting
+            # -Wincompatible-pointer-types an error (clang only warns).
+            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
           };
 
           # Fix library paths
