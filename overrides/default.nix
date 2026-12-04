@@ -4213,6 +4213,9 @@ lib.composeManyExtensions [
           final.setuptools
         ];
         pipInstallFlags = [ "--no-deps" ];
+        # torch is deliberately left out to break the cycle, but triton's
+        # metadata still requires it.
+        dontCheckRuntimeDeps = true;
       });
 
       typed_ast = prev.typed-ast.overridePythonAttrs (old: {
