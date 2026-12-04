@@ -1026,6 +1026,11 @@ lib.composeManyExtensions [
         propagatedBuildInputs = removePackagesByName
           (old.propagatedBuildInputs or [ ])
           (lib.optionals (final ? fastapi-cli) [ final.fastapi-cli ]);
+        # ...and drop it from the wheel metadata too, so pythonRuntimeDepsCheck
+        # still checks fastapi's other dependencies.
+        pythonRemoveDeps =
+          let removeDeps = old.pythonRemoveDeps or [ ]; in
+          if builtins.isList removeDeps then removeDeps ++ [ "fastapi-cli" ] else removeDeps;
       });
 
       fastecdsa = prev.fastecdsa.overridePythonAttrs (old: {
