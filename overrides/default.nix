@@ -1046,10 +1046,15 @@ lib.composeManyExtensions [
             ++ lib.optionals ((old.src.isWheel or false) && (!pkgs.stdenv.hostPlatform.isDarwin)) [ pkgs.autoPatchelfHook ]
             # for gdal-config
             ++ [ gdal ];
+          # fiona < 1.10 passes `const char **` to GDAL's CSLAddString(char **),
+          # which GCC >= 14 rejects (-Wincompatible-pointer-types is an error).
+          env = (old.env or { }) // lib.optionalAttrs (lib.versionOlder old.version "1.10.0") {
+            NIX_CFLAGS_COMPILE = toString (old.env.NIX_CFLAGS_COMPILE or "") + " -Wno-error=incompatible-pointer-types";
+          };
         }
       );
 
-      flatbuffers = prev.flatbuffers.overrideAttrs (old: {
+      flatbuffers =prev.flatbuffers.overrideAttrs (old: {
         env = (old.env or { }) // { VERSION = old.version; };
       });
 
